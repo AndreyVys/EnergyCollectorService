@@ -6,11 +6,11 @@ Public Class EnergyCollectorService
     Public Sub New()
         InitializeComponent()
         EventLog1 = New EventLog()
-        If Not EventLog.SourceExists("MySource") Then
-            EventLog.CreateEventSource("MySource", "MyNewLog")
+        If Not EventLog.SourceExists("EnergyCollectorSource") Then
+            EventLog.CreateEventSource("EnergyCollectorSource", "EnergyCollectorLog")
         End If
-        EventLog1.Source = "MySource"
-        EventLog1.Log = "MyNewLog"
+        EventLog1.Source = "EnergyCollectorSource"
+        EventLog1.Log = "EnergyCollectorLog"
     End Sub
 
     Protected Overrides Sub OnStart(ByVal args() As String)
@@ -19,7 +19,7 @@ Public Class EnergyCollectorService
         EventLog1.WriteEntry("Служба запущена")
         Dim timer As System.Timers.Timer = New System.Timers.Timer()
         timer.Enabled = True
-        timer.Interval = 60000
+        timer.Interval = 6000
         AddHandler timer.Elapsed, AddressOf Me.OnTimer
         timer.Start()
 
@@ -31,7 +31,7 @@ Public Class EnergyCollectorService
 
         iCurrentRatio = GetRatio("COM2", "16")
         iSummaryEnergy = GetEnergy("COM2", "16")
-        EventLog1.WriteEntry("Энергия: " & iCurrentRatio & "Коэффициент трансформации: " & iCurrentRatio, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+        EventLog1.WriteEntry("Энергия: " & iSummaryEnergy & "      Коэффициент трансформации: " & iCurrentRatio, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
     End Sub
     Protected Overrides Sub OnStop()
 
