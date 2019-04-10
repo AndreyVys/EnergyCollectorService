@@ -1,26 +1,41 @@
-﻿Public Class EnergyCollectorService
+﻿Imports System.Timers
+Public Class EnergyCollectorService
 
+    Private eventId As Integer = 1
+
+    Public Sub New()
+        InitializeComponent()
+        EventLog1 = New EventLog()
+        If Not EventLog.SourceExists("MySource") Then
+            EventLog.CreateEventSource("MySource", "MyNewLog")
+        End If
+        EventLog1.Source = "MySource"
+        EventLog1.Log = "MyNewLog"
+    End Sub
 
     Protected Overrides Sub OnStart(ByVal args() As String)
         ' Добавьте здесь код запуска службы. Этот метод должен настроить все необходимое
         ' для успешной работы службы.
         EventLog1.WriteEntry("Служба запущена")
-        EnergyCollectorTimer.Start()
+        Dim timer As System.Timers.Timer = New System.Timers.Timer()
+        timer.Enabled = True
+        timer.Interval = 60000
+        AddHandler timer.Elapsed, AddressOf Me.OnTimer
+        timer.Start()
 
     End Sub
 
-    Protected Overrides Sub OnStop()
-        ' Добавьте здесь код для завершающих операций перед остановкой службы.
-        EventLog1.WriteEntry("Служба остановлена")
-
-    End Sub
-
-    Private Sub EnergyCollectorTimer_Tick(sender As Object, e As EventArgs) Handles EnergyCollectorTimer.Tick
+    Public Sub OnTimer(sender As Object, args As ElapsedEventArgs)
+        EventLog1.WriteEntry("Monitoring the System", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
         Dim iCurrentRatio, iSummaryEnergy As Integer
 
         iCurrentRatio = GetRatio("COM2", "16")
         iSummaryEnergy = GetEnergy("COM2", "16")
-        EventLog1.WriteEntry("Энергия: " & iCurrentRatio & "Коэффициент трансформации: " & iCurrentRatio)
+        EventLog1.WriteEntry("Энергия: " & iCurrentRatio & "Коэффициент трансформации: " & iCurrentRatio, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+    End Sub
+    Protected Overrides Sub OnStop()
+
+        EventLog1.WriteEntry("Служба остановлена")
 
     End Sub
 
@@ -42,14 +57,14 @@
             'Конвертируем из набора байтов в 16-ричное число
             CurrentRatio = BitConverter.ToInt16(bCurrentRatioRaw.Reverse.ToArray, 0)
         Else
-            EventLog1.WriteEntry("Неправильный порт или адрес")
+            EventLog1.WriteEntry("Неправильный порт или адрес", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
             CurrentRatio = 1
         End If
         Return CurrentRatio
 
     End Function
 
-    Private Function GetEnergy(ByVal PortNumber As String, ByVal CollectorAddress As String) As Integer
+    Function GetEnergy(ByVal PortNumber As String, ByVal CollectorAddress As String) As Integer
         Dim bAskEnergy, bReceiveFromComEnergy As Byte()
         Dim bAccumEnergyRaw As Byte() = New Byte(3) {}
         Dim AccumEnergy As UInteger
@@ -88,7 +103,7 @@
                                                          .AddSeconds(CInt(Hex(bCurrentDateTimeFromCollectorRaw(0))))
 
         Else
-            EventLog1.WriteEntry("Не удалось прочитать время")
+            EventLog1.WriteEntry("Не удалось прочитать время", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
 
         End If
         Return DateTimeFromCollector
@@ -108,7 +123,7 @@
             SendSerialData(PortNumber, bSendtoCom, 0, DataLenght)
             bReceiveFromCom = ReceiveSerialData(PortNumber, 4)
         Catch ex As Exception
-            EventLog1.WriteEntry("Неправильный логин или пароль")
+            EventLog1.WriteEntry("Неправильный логин или пароль", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
             Port.Close()
             Return {}
         End Try
@@ -123,12 +138,12 @@
                 SendSerialData(PortNumber, bSendtoCom, 0, DataLenght)
                 bReceiveFromCom = ReceiveSerialData(PortNumber, ReceiveDataLenght)
             Else
-                EventLog1.WriteEntry("Неправильный ответ от счетчика")
+                EventLog1.WriteEntry("Неправильный ответ от счетчика", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
                 bReceiveFromCom = {}
 
             End If
         Else
-            EventLog1.WriteEntry("Нет информации")
+            EventLog1.WriteEntry("Нет информации", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
         End If
         Port.Close()
         Return bReceiveFromCom
@@ -165,14 +180,14 @@
                 Port.DiscardInBuffer()
                 Port.DiscardOutBuffer()
             Catch ex As Exception
-                EventLog1.WriteEntry("Ошибка открытия порта на отправку")
+                EventLog1.WriteEntry("Ошибка открытия порта на отправку", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
                 Return
             End Try
         End If
         Try
             Port.Write(data, offset, count)
         Catch ex As Exception
-            EventLog1.WriteEntry("Ошибка отправки данных в порт")
+            EventLog1.WriteEntry("Ошибка отправки данных в порт", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
             Return
         End Try
 
@@ -187,7 +202,7 @@
             Try
                 Port.Open()
             Catch ex As Exception
-                EventLog1.WriteEntry("Ошибка открытия порта на отправку")
+                EventLog1.WriteEntry("Ошибка открытия порта на отправку", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
                 Return {}
             End Try
         End If
@@ -195,19 +210,19 @@
         Try
             Port.Read(bReturnByte, 0, DataLenght)
         Catch ex As Exception
-            EventLog1.WriteEntry("Ошибка чтения из порта")
+            EventLog1.WriteEntry("Ошибка чтения из порта", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
             Return {}
         End Try
         Return bReturnByte
     End Function
 
-    Private Sub DoSyncTime(ByVal bAddress As Byte, ByVal PortNumber As String, ByVal Silent As Boolean)
+    Sub DoSyncTime(ByVal bAddress As Byte, ByVal PortNumber As String, ByVal Silent As Boolean)
         Dim DateTimeCollector As DateTime
         Dim bSeconds, bMinutes, bHours As Byte
         Dim bSetDatetime, bReceiveFromCom As Byte()
         DateTimeCollector = GetDateTimeFromCollector(PortNumber, bAddress)
         If Date.Compare(Now.AddMinutes(-4), DateTimeCollector) > 0 Or Date.Compare(Now.AddMinutes(+4), DateTimeCollector) < 0 Then
-            EventLog1.WriteEntry("Корректировка более 4 мин. невозможна. Установите время с помощью конфигуратора")
+            EventLog1.WriteEntry("Корректировка более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
         Else
             bSeconds = Convert.ToInt32(DateTimeCollector.Second.ToString, 16)
             bMinutes = Convert.ToInt32(DateTimeCollector.Minute.ToString, 16)
@@ -217,12 +232,16 @@
             If Not Silent Then
                 Select Case bReceiveFromCom(1)
                     Case 4
-                        EventLog1.WriteEntry("Счетчик уже был синхронизирован в течение этих суток")
+                        EventLog1.WriteEntry("Счетчик уже был синхронизирован в течение этих суток", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
                         Exit Select
                     Case Is <> 0
-                        EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике")
+                        EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
                 End Select
             End If
         End If
+    End Sub
+
+    Private Sub EnergyCollectorService_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
+
     End Sub
 End Class

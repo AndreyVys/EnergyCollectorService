@@ -43,13 +43,8 @@ Partial Class EnergyCollectorService
     Private Sub InitializeComponent()
         Me.components = New System.ComponentModel.Container()
         Me.EventLog1 = New System.Diagnostics.EventLog()
-        Me.EnergyCollectorTimer = New System.Windows.Forms.Timer(Me.components)
         Me.Port = New System.IO.Ports.SerialPort(Me.components)
         CType(Me.EventLog1, System.ComponentModel.ISupportInitialize).BeginInit()
-        '
-        'EnergyCollectorTimer
-        '
-        Me.EnergyCollectorTimer.Interval = 3600000
         '
         'EnergyCollectorService
         '
@@ -59,6 +54,5 @@ Partial Class EnergyCollectorService
     End Sub
 
     Friend WithEvents EventLog1 As EventLog
-    Friend WithEvents EnergyCollectorTimer As Windows.Forms.Timer
     Friend WithEvents Port As IO.Ports.SerialPort
 End Class
