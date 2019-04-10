@@ -1,6 +1,4 @@
-﻿Imports System.ServiceProcess
-
-<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()>
+﻿<Global.Microsoft.VisualBasic.CompilerServices.DesignerGenerated()>
 Partial Class EnergyCollectorService
     Inherits System.ServiceProcess.ServiceBase
 

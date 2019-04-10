@@ -6,11 +6,11 @@ Public Class EnergyCollectorService
     Public Sub New()
         InitializeComponent()
         EventLog1 = New EventLog()
-        If Not EventLog.SourceExists("EnergyCollectorSource") Then
-            EventLog.CreateEventSource("EnergyCollectorSource", "EnergyCollectorLog")
+        If Not EventLog.SourceExists("EnergyCollectorServiceSource") Then
+            EventLog.CreateEventSource("EnergyCollectorServiceSource", "EnergyCollector")
         End If
-        EventLog1.Source = "EnergyCollectorSource"
-        EventLog1.Log = "EnergyCollectorLog"
+        EventLog1.Source = "EnergyCollectorServiceSource"
+        EventLog1.Log = "EnergyCollector"
     End Sub
 
     Protected Overrides Sub OnStart(ByVal args() As String)
