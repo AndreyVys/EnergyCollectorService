@@ -18,10 +18,7 @@ Public Class EnergyCollectorService
         timer.Start()
 
     End Sub
-    Public Class Collector
-        Public Property Port As String
-        Public Property Address As String
-    End Class
+
     Public Sub OnTimer(sender As Object, args As ElapsedEventArgs)
         EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
         Try
