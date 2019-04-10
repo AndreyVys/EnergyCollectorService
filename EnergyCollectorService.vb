@@ -31,9 +31,8 @@ Public Class EnergyCollectorService
                 Dim sAddress As String = Collectors(i, 1)
                 EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
                 iCurrentRatio = GetRatio(sPort, sAddress)
-                    iSummaryEnergy = GetEnergy(sPort, sAddress)
-                    EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress & " Энергия: " & iSummaryEnergy & "  Коэффициент трансформации: " & iCurrentRatio, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-                '              Next
+                iSummaryEnergy = GetEnergy(sPort, sAddress)
+                EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress & " Энергия: " & iSummaryEnergy & "  Коэффициент трансформации: " & iCurrentRatio, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
             Next
         Catch Ex As Exception
 
@@ -210,46 +209,41 @@ Public Class EnergyCollectorService
                 Try
                     Port.Open()
                 Catch ex As Exception
-                    EventLog1.WriteEntry("Ошибка открытия порта на отправку", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-                    Return {}
-                End Try
+                EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            End Try
             End If
             Port.ReadTimeout = 5000
             Try
                 Port.Read(bReturnByte, 0, DataLenght)
             Catch ex As Exception
-                EventLog1.WriteEntry("Ошибка чтения из порта", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-                Return {}
+            EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            Return {}
             End Try
             Return bReturnByte
         End Function
 
-        Sub DoSyncTime(ByVal bAddress As Byte, ByVal PortNumber As String, ByVal Silent As Boolean)
-            Dim DateTimeCollector As DateTime
-            Dim bSeconds, bMinutes, bHours As Byte
-            Dim bSetDatetime, bReceiveFromCom As Byte()
-            DateTimeCollector = GetDateTimeFromCollector(PortNumber, bAddress)
-            If Date.Compare(Now.AddMinutes(-4), DateTimeCollector) > 0 Or Date.Compare(Now.AddMinutes(+4), DateTimeCollector) < 0 Then
-                EventLog1.WriteEntry("Корректировка более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-            Else
-                bSeconds = Convert.ToInt32(DateTimeCollector.Second.ToString, 16)
-                bMinutes = Convert.ToInt32(DateTimeCollector.Minute.ToString, 16)
-                bHours = Convert.ToInt32(DateTimeCollector.Hour.ToString, 16)
-                bSetDatetime = {bAddress, 3, &HD, bSeconds, bMinutes, bHours}
-                bReceiveFromCom = SendCommandtoMercury(bSetDatetime, PortNumber, 4)
-                If Not Silent Then
-                    Select Case bReceiveFromCom(1)
-                        Case 4
-                            EventLog1.WriteEntry("Счетчик уже был синхронизирован в течение этих суток", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-                            Exit Select
-                        Case Is <> 0
-                            EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-                    End Select
-                End If
+    Sub DoSyncTime(ByVal bAddress As Byte, ByVal PortNumber As String, ByVal Silent As Boolean)
+        Dim DateTimeCollector As DateTime
+        Dim bSeconds, bMinutes, bHours As Byte
+        Dim bSetDatetime, bReceiveFromCom As Byte()
+        DateTimeCollector = GetDateTimeFromCollector(PortNumber, bAddress)
+        If Date.Compare(Now.AddMinutes(-4), DateTimeCollector) > 0 Or Date.Compare(Now.AddMinutes(+4), DateTimeCollector) < 0 Then
+            EventLog1.WriteEntry("Корректировка более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+        Else
+            bSeconds = Convert.ToInt32(DateTimeCollector.Second.ToString, 16)
+            bMinutes = Convert.ToInt32(DateTimeCollector.Minute.ToString, 16)
+            bHours = Convert.ToInt32(DateTimeCollector.Hour.ToString, 16)
+            bSetDatetime = {bAddress, 3, &HD, bSeconds, bMinutes, bHours}
+            bReceiveFromCom = SendCommandtoMercury(bSetDatetime, PortNumber, 4)
+            If Not Silent Then
+                Select Case bReceiveFromCom(1)
+                    Case 4
+                        EventLog1.WriteEntry("Счетчик уже был синхронизирован в течение этих суток", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                        Exit Select
+                    Case Is <> 0
+                        EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                End Select
             End If
-        End Sub
-
-        Private Sub EnergyCollectorService_Disposed(sender As Object, e As EventArgs) Handles Me.Disposed
-
-        End Sub
-    End Class
+        End If
+    End Sub
+End Class
