@@ -40,9 +40,14 @@ Partial Class EnergyCollectorService
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
         Me.components = New System.ComponentModel.Container()
-        Me.EventLog1 = New System.Diagnostics.EventLog()
         Me.Port = New System.IO.Ports.SerialPort(Me.components)
+        Me.EventLog1 = New System.Diagnostics.EventLog()
         CType(Me.EventLog1, System.ComponentModel.ISupportInitialize).BeginInit()
+        '
+        'EventLog1
+        '
+        Me.EventLog1.Log = "EnergyCollector"
+        Me.EventLog1.Source = "EnergyCollector"
         '
         'EnergyCollectorService
         '
@@ -50,7 +55,6 @@ Partial Class EnergyCollectorService
         CType(Me.EventLog1, System.ComponentModel.ISupportInitialize).EndInit()
 
     End Sub
-
-    Friend WithEvents EventLog1 As EventLog
     Friend WithEvents Port As IO.Ports.SerialPort
+    Friend WithEvents EventLog1 As EventLog
 End Class
