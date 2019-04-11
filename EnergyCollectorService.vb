@@ -15,28 +15,36 @@
         timer.Interval = 10 * 60 * 1000
         AddHandler timer.Elapsed, AddressOf Me.OnTimer
         timer.Start()
-
+        GetData()
     End Sub
 
     Public Sub OnTimer(sender As Object, args As System.Timers.ElapsedEventArgs)
         EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-        Dim iCurrentRatio, iVoltageRatio, iSerialNumber, iSummaryActiveEnergy, iSummaryReactiveEnergy, iYearActiveEnergy, iYearReactiveEnergy, iMonthActiveEnergy, iMonthReactiveEnergy, iDayActiveEnergy, iDayReactiveEnergy As Integer
+        GetData()
+    End Sub
+
+    Sub GetData()
+        Dim iCurrentRatio, iVoltageRatio, iSerialNumber, iSummaryActiveEnergy, iSummaryReactiveEnergy, iYearActiveEnergy, iYearReactiveEnergy, iMonthActiveEnergy,
+            iMonthReactiveEnergy, iDayActiveEnergy, iDayReactiveEnergy As Integer
         Dim Collectors(,) = {{"COM2", "16"}, {"COM2", "218"}, {"COM2", "21"}, {"COM2", "9"}, {"COM2", "56"}, {"COM2", "36"},
                              {"COM2", "185"}, {"COM2", "44"}, {"COM2", "57"}, {"COM4", "95"}, {"COM4", "72"}, {"COM4", "94"},
                              {"COM4", "85"}, {"COM4", "16"}, {"COM4", "38"}, {"COM4", "15"}, {"COM5", "86"}, {"COM5", "97"},
                              {"COM5", "3"}, {"COM5", "2"}, {"COM12", "67"}, {"COM12", "97"}}
+
         ' Энергия от сброса
         Dim bAskSummaryEnergy As Byte() = {5, 0, 0}
         ' Энергия на начало года
-        Dim bAskYearEnergy As Byte() = {9, 0, 0}
+        Dim bAskYearEnergy As Byte() = {5, &H90, 0}
         ' Энергия на начало месяца
-        Dim bAskMonthEnergy As Byte() = {11, 0, 0}
+        Dim bMonth As Byte = &HB0 + Today.Month
+        Dim bAskMonthEnergy As Byte() = {5, bMonth, 0}
         ' Энергия на начало суток
-        Dim bAskDayEnergy As Byte() = {12, 0, 0}
+        Dim bAskDayEnergy As Byte() = {5, &HC0, 0}
 
 
         For i = 0 To Collectors.GetUpperBound(0)
             Try
+
                 Dim sPort As String = Collectors(i, 0)
                 Dim sAddress As String = Collectors(i, 1)
                 EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
@@ -53,12 +61,20 @@
                 iDayReactiveEnergy = GetReactiveEnergy(sPort, sAddress, bAskDayEnergy)
 
                 DoSyncTime(sPort, sAddress, True)
+                Port.Close()
 
                 EventLog1.WriteEntry(Now.ToString _
                                      & " Компорт: " & sPort _
                                      & " Адрес счетчика: " & sAddress _
+                                     & " Серийный номер: " & iSerialNumber _
                                      & " Активная энергия: " & iSummaryActiveEnergy _
                                      & " Реактивная энергия: " & iSummaryReactiveEnergy _
+                                     & " Активная энергия на начало года: " & iYearActiveEnergy _
+                                     & " Реактивная энергия на начало года: " & iYearReactiveEnergy _
+                                     & " Активная энергия на начало месяца: " & iMonthActiveEnergy _
+                                     & " Реактивная энергия на начало месяца: " & iMonthReactiveEnergy _
+                                     & " Активная энергия на начало суток: " & iDayActiveEnergy _
+                                     & " Реактивная энергия на начало суток: " & iDayReactiveEnergy _
                                      & " Коэффициент трансформации тока: " & iCurrentRatio _
                                      & " Коэффициент трансформации напряжения: " & iVoltageRatio _
                                      , EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
@@ -222,7 +238,6 @@
             bReceiveFromCom = ReceiveSerialData(PortNumber, 4)
         Catch ex As Exception
             EventLog1.WriteEntry("Неправильный логин или пароль " & PortNumber & " Адрес: " & bAddress, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-            Port.Close()
             Return {}
         End Try
 
@@ -243,7 +258,7 @@
         Else
             EventLog1.WriteEntry("Нет информации " & PortNumber & " Адрес: " & bAddress, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
         End If
-        Port.Close()
+
         Return bReceiveFromCom
 
     End Function
