@@ -60,7 +60,7 @@
                 iDayActiveEnergy = GetActiveEnergy(sPort, sAddress, bAskDayEnergy)
                 iDayReactiveEnergy = GetReactiveEnergy(sPort, sAddress, bAskDayEnergy)
 
-                DoSyncTime(sPort, sAddress, True)
+                'DoSyncTime(sPort, sAddress, True)
                 Port.Close()
 
                 EventLog1.WriteEntry(Now.ToString _
