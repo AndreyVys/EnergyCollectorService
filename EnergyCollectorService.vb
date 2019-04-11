@@ -20,19 +20,48 @@
 
     Public Sub OnTimer(sender As Object, args As System.Timers.ElapsedEventArgs)
         EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-        Dim iCurrentRatio, iSummaryEnergy As Integer
+        Dim iCurrentRatio, iVoltageRatio, iSerialNumber, iSummaryActiveEnergy, iSummaryReactiveEnergy, iYearActiveEnergy, iYearReactiveEnergy, iMonthActiveEnergy, iMonthReactiveEnergy, iDayActiveEnergy, iDayReactiveEnergy As Integer
         Dim Collectors(,) = {{"COM2", "16"}, {"COM2", "218"}, {"COM2", "21"}, {"COM2", "9"}, {"COM2", "56"}, {"COM2", "36"},
                              {"COM2", "185"}, {"COM2", "44"}, {"COM2", "57"}, {"COM4", "95"}, {"COM4", "72"}, {"COM4", "94"},
                              {"COM4", "85"}, {"COM4", "16"}, {"COM4", "38"}, {"COM4", "15"}, {"COM5", "86"}, {"COM5", "97"},
                              {"COM5", "3"}, {"COM5", "2"}, {"COM12", "67"}, {"COM12", "97"}}
+        ' Энергия от сброса
+        Dim bAskSummaryEnergy As Byte() = {5, 0, 0}
+        ' Энергия на начало года
+        Dim bAskYearEnergy As Byte() = {9, 0, 0}
+        ' Энергия на начало месяца
+        Dim bAskMonthEnergy As Byte() = {11, 0, 0}
+        ' Энергия на начало суток
+        Dim bAskDayEnergy As Byte() = {12, 0, 0}
+
+
         For i = 0 To Collectors.GetUpperBound(0)
             Try
                 Dim sPort As String = Collectors(i, 0)
                 Dim sAddress As String = Collectors(i, 1)
                 EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-                iCurrentRatio = GetRatio(sPort, sAddress)
-                iSummaryEnergy = GetEnergy(sPort, sAddress)
-                EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress & " Энергия: " & iSummaryEnergy & "  Коэффициент трансформации: " & iCurrentRatio, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                iSerialNumber = GetSerialNumber(sPort, sAddress)
+                iCurrentRatio = GetCurrentRatio(sPort, sAddress)
+                iVoltageRatio = GetVoltageRatio(sPort, sAddress)
+                iSummaryActiveEnergy = GetActiveEnergy(sPort, sAddress, bAskSummaryEnergy)
+                iSummaryReactiveEnergy = GetReactiveEnergy(sPort, sAddress, bAskSummaryEnergy)
+                iYearActiveEnergy = GetActiveEnergy(sPort, sAddress, bAskYearEnergy)
+                iYearReactiveEnergy = GetReactiveEnergy(sPort, sAddress, bAskYearEnergy)
+                iMonthActiveEnergy = GetActiveEnergy(sPort, sAddress, bAskMonthEnergy)
+                iMonthReactiveEnergy = GetReactiveEnergy(sPort, sAddress, bAskMonthEnergy)
+                iDayActiveEnergy = GetActiveEnergy(sPort, sAddress, bAskDayEnergy)
+                iDayReactiveEnergy = GetReactiveEnergy(sPort, sAddress, bAskDayEnergy)
+
+                DoSyncTime(sPort, sAddress, True)
+
+                EventLog1.WriteEntry(Now.ToString _
+                                     & " Компорт: " & sPort _
+                                     & " Адрес счетчика: " & sAddress _
+                                     & " Активная энергия: " & iSummaryActiveEnergy _
+                                     & " Реактивная энергия: " & iSummaryReactiveEnergy _
+                                     & " Коэффициент трансформации тока: " & iCurrentRatio _
+                                     & " Коэффициент трансформации напряжения: " & iVoltageRatio _
+                                     , EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
             Catch Ex As Exception
 
                 EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
@@ -46,7 +75,30 @@
 
     End Sub
 
-    Function GetRatio(ByVal PortNumber As String, ByVal CollectorAddress As String) As Integer
+    Function GetSerialNumber(ByVal PortNumber As String, ByVal CollectorAddress As String) As Integer
+        Dim bAskSerialNumber, bReceiveFromComSerialNumber As Byte()
+        Dim bSerialNumberRaw As Byte() = New Byte(3) {}
+        Dim SerialNumber As Integer
+        Dim bAddress As Byte
+        bAddress = Byte.Parse(CollectorAddress)
+        'Запрос для коэффициента трансформации
+        bAskSerialNumber = {bAddress, 8, 0}
+        'Запрос для суммарной энергии 
+        bReceiveFromComSerialNumber = SendCommandtoMercury(bAskSerialNumber, PortNumber, 10)
+        If bReceiveFromComSerialNumber.Length <> 0 Then
+            bSerialNumberRaw(0) = bReceiveFromComSerialNumber(1)
+            bSerialNumberRaw(1) = bReceiveFromComSerialNumber(2)
+            bSerialNumberRaw(2) = bReceiveFromComSerialNumber(3)
+            bSerialNumberRaw(3) = bReceiveFromComSerialNumber(4)
+            'Конвертируем из набора байтов в 16-ричное число
+            SerialNumber = BitConverter.ToInt16(bSerialNumberRaw.Reverse.ToArray, 0)
+        Else
+            EventLog1.WriteEntry("Неправильный порт или адрес " & PortNumber & " Адрес: " & bAddress, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            SerialNumber = 1
+        End If
+        Return SerialNumber
+    End Function
+    Function GetCurrentRatio(ByVal PortNumber As String, ByVal CollectorAddress As String) As Integer
         Dim bAskRatio, bReceiveFromComRatio As Byte()
         Dim bAccumEnergyRaw As Byte() = New Byte(3) {}
         Dim bCurrentRatioRaw As Byte() = New Byte(1) {}
@@ -70,24 +122,64 @@
 
     End Function
 
-    Function GetEnergy(ByVal PortNumber As String, ByVal CollectorAddress As String) As Integer
-        Dim bAskEnergy, bReceiveFromComEnergy As Byte()
-        Dim bAccumEnergyRaw As Byte() = New Byte(3) {}
-        Dim AccumEnergy As UInteger
+    Function GetVoltageRatio(ByVal PortNumber As String, ByVal CollectorAddress As String) As Integer
+        Dim bAskRatio, bReceiveFromComRatio As Byte()
+        Dim bRatioRaw As Byte() = New Byte(1) {}
+        Dim Ratio As Integer
         Dim bAddress As Byte
-
-        ' Выполняем, если введенные поля не пустые 
         bAddress = Byte.Parse(CollectorAddress)
+        'Запрос для коэффициента трансформации
+        bAskRatio = {bAddress, 8, 2}
         'Запрос для суммарной энергии 
-        bAskEnergy = {bAddress, 5, 0, 0}
-        bReceiveFromComEnergy = SendCommandtoMercury(bAskEnergy, PortNumber, 19)
-        bAccumEnergyRaw(0) = bReceiveFromComEnergy(2)
-        bAccumEnergyRaw(1) = bReceiveFromComEnergy(1)
-        bAccumEnergyRaw(2) = bReceiveFromComEnergy(4)
-        bAccumEnergyRaw(3) = bReceiveFromComEnergy(3)
-        AccumEnergy = BitConverter.ToUInt32(bAccumEnergyRaw.Reverse.ToArray, 0)
-        Return AccumEnergy
+        bReceiveFromComRatio = SendCommandtoMercury(bAskRatio, PortNumber, 7)
+        If bReceiveFromComRatio.Length <> 0 Then
+            bRatioRaw(0) = bReceiveFromComRatio(1)
+            bRatioRaw(1) = bReceiveFromComRatio(2)
+            'Конвертируем из набора байтов в 16-ричное число
+            Ratio = BitConverter.ToInt16(bRatioRaw.Reverse.ToArray, 0)
+        Else
+            EventLog1.WriteEntry("Неправильный порт или адрес " & PortNumber & " Адрес: " & bAddress, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            Ratio = 1
+        End If
+        Return Ratio
+
     End Function
+
+    Function GetActiveEnergy(ByVal PortNumber As String, ByVal CollectorAddress As String, ByVal bAskEnergy As Byte()) As Integer
+        Dim bAsk, bReceiveFromComEnergy As Byte()
+        Dim bEnergyRaw As Byte() = New Byte(3) {}
+        Dim Energy As UInteger
+        Dim bAddress As Byte() = New Byte(0) {}
+
+        bAddress(0) = Byte.Parse(CollectorAddress)
+        bAsk = bAddress.Concat(bAskEnergy).ToArray
+        bReceiveFromComEnergy = SendCommandtoMercury(bAsk, PortNumber, 19)
+        bEnergyRaw(0) = bReceiveFromComEnergy(2)
+        bEnergyRaw(1) = bReceiveFromComEnergy(1)
+        bEnergyRaw(2) = bReceiveFromComEnergy(4)
+        bEnergyRaw(3) = bReceiveFromComEnergy(3)
+        Energy = BitConverter.ToUInt32(bEnergyRaw.Reverse.ToArray, 0)
+        Return Energy
+    End Function
+
+
+    Function GetReactiveEnergy(ByVal PortNumber As String, ByVal CollectorAddress As String, bAskEnergy As Byte()) As Integer
+        Dim bAsk, bReceiveFromComEnergy As Byte()
+        Dim bEnergyRaw As Byte() = New Byte(3) {}
+        Dim Energy As UInteger
+        Dim bAddress As Byte() = New Byte(0) {}
+
+        bAddress(0) = Byte.Parse(CollectorAddress)
+        bAsk = bAddress.Concat(bAskEnergy).ToArray
+        bReceiveFromComEnergy = SendCommandtoMercury(bAsk, PortNumber, 19)
+        bEnergyRaw(0) = bReceiveFromComEnergy(10)
+        bEnergyRaw(1) = bReceiveFromComEnergy(9)
+        bEnergyRaw(2) = bReceiveFromComEnergy(12)
+        bEnergyRaw(3) = bReceiveFromComEnergy(11)
+        Energy = BitConverter.ToUInt32(bEnergyRaw.Reverse.ToArray, 0)
+        Return Energy
+    End Function
+
     Function GetDateTimeFromCollector(ByVal PortNumber As String, ByVal bAddress As Byte) As DateTime
         'Запрос даты и времени из счетчика
         Dim bAskDatetime, bReceiveFromComDateTime As Byte()
