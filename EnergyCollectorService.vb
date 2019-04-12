@@ -1,35 +1,31 @@
 ﻿Imports System.Data.OleDb
+
 Public Class EnergyCollectorService
 
     Private eventId As Integer = 0
     Protected Overrides Sub OnStart(ByVal args() As String)
         ' Добавьте здесь код запуска службы. Этот метод должен настроить все необходимое
         ' для успешной работы службы.
-        EventLog1.WriteEntry("Служба запущена", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
-        Dim timer As System.Timers.Timer = New System.Timers.Timer()
+        EventLog1.WriteEntry("Служба запущена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        Dim timer As Timers.Timer = New Timers.Timer()
         timer.Enabled = True
         timer.Interval = 10 * 60 * 1000
-        AddHandler timer.Elapsed, AddressOf Me.OnTimer
+        AddHandler timer.Elapsed, AddressOf OnTimer
         timer.Start()
         GetData()
     End Sub
 
-    Public Sub OnTimer(sender As Object, args As System.Timers.ElapsedEventArgs)
-        EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+    Public Sub OnTimer(sender As Object, args As Timers.ElapsedEventArgs)
+        EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         GetData()
     End Sub
 
     Sub GetData()
-        Dim iSerialNumber As Integer
+        Dim iSerialNumberFromDB, iSerialNumber, iCollectorGroupFromDB As Integer
         Dim bAnswer As Boolean
         Dim dbConn As New OleDbConnection()
-
-        Dim sPort, sAddress As String
-
-        Dim Collectors(,) = {{"COM2", "16"}, {"COM2", "218"}, {"COM2", "21"}, {"COM2", "9"}, {"COM2", "56"}, {"COM2", "36"},
-                             {"COM2", "185"}, {"COM2", "44"}, {"COM2", "57"}, {"COM4", "95"}, {"COM4", "72"}, {"COM4", "94"},
-                             {"COM4", "85"}, {"COM4", "16"}, {"COM4", "38"}, {"COM4", "15"}, {"COM5", "86"}, {"COM5", "97"},
-                             {"COM5", "3"}, {"COM5", "2"}, {"COM12", "67"}, {"COM12", "97"}}
+        Dim sPort, sAddress, sComPortNameFromDB, sAddressFromDB, sDescriptionFromDB As String
+        Dim Collectors As New List(Of Collector)()
 
         ' Энергия от сброса
         Dim bAskSummaryEnergy As Byte() = {5, 0, 0}
@@ -41,12 +37,77 @@ Public Class EnergyCollectorService
         ' Энергия на начало суток
         Dim bAskDayEnergy As Byte() = {5, &HC0, 0}
 
+        Try
+            dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=energy; Persist Security Info=False; User Id=energy; Password=energy"
 
-        For i = 0 To Collectors.GetUpperBound(0)
+            dbConn.Open()
+        Catch ex As Exception
+            EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        End Try
+        Try
+            Dim dbCommandCollectors As OleDbCommand = dbConn.CreateCommand()
+            dbCommandCollectors.CommandText = "SELECT * FROM Collectors"
+            dbCommandCollectors.ExecuteNonQuery()
+            Dim reader As OleDbDataReader = dbCommandCollectors.ExecuteReader()
+            While (reader.Read())
+                If Not reader.IsDBNull(reader.GetOrdinal("SerialNumber")) Then
+                    iSerialNumberFromDB = reader(reader.GetOrdinal("SerialNumber"))
+                Else
+                    iSerialNumberFromDB = 0
+                End If
+
+                If Not reader.IsDBNull(reader.GetOrdinal("ComPortName")) Then
+                    sComPortNameFromDB = reader(reader.GetOrdinal("ComPortName"))
+                Else
+                    sComPortNameFromDB = ""
+                End If
+
+                If Not reader.IsDBNull(reader.GetOrdinal("Address")) Then
+                    sAddressFromDB = reader(reader.GetOrdinal("Address"))
+                Else
+                    sAddressFromDB = ""
+                End If
+
+                If Not reader.IsDBNull(reader.GetOrdinal("CollectorGroup")) Then
+                    iCollectorGroupFromDB = reader(reader.GetOrdinal("CollectorGroup"))
+                Else
+                    iCollectorGroupFromDB = 0
+                End If
+
+                If Not reader.IsDBNull(reader.GetOrdinal("Description")) Then
+                    sDescriptionFromDB = reader(reader.GetOrdinal("Description"))
+                Else
+                    sDescriptionFromDB = ""
+                End If
+
+                EventLog1.WriteEntry(Now.ToString _
+                                     & " Добавлен счетчик " _
+                                     & " Компорт: " & sComPortNameFromDB & vbCrLf _
+                                     & " Адрес счетчика: " & sAddressFromDB & vbCrLf _
+                                     & " Серийный номер: " & iSerialNumberFromDB & vbCrLf _
+                                     & " Группа: " & iCollectorGroupFromDB & vbCrLf _
+                                     & " Описание: " & sDescriptionFromDB & vbCrLf _
+                                     , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+
+                Collectors.Add(New Collector() With {.SerialNumber = iSerialNumberFromDB,
+                                                     .ComPortName = sComPortNameFromDB,
+                                                     .Address = sAddressFromDB,
+                                                     .CollectorGroup = iCollectorGroupFromDB,
+                                                     .Description = sDescriptionFromDB})
+            End While
+            reader.Close()
+        Catch exdb As Exception
+            EventLog1.WriteEntry("Ошибка чтения БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        Finally
+            dbConn.Close()
+        End Try
+
+
+        For Each Collector As Collector In Collectors
             Try
-                sPort = Collectors(i, 0)
-                sAddress = Collectors(i, 1)
-                EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                sPort = Collector.ComPortName
+                sAddress = Collector.Address
+                EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 If Not Port.IsOpen Then
                     Port.PortName = sPort
                     Port.ReadTimeout = 5000
@@ -55,12 +116,12 @@ Public Class EnergyCollectorService
                         Port.DiscardInBuffer()
                         Port.DiscardOutBuffer()
                     Catch ex As Exception
-                        EventLog1.WriteEntry("Ошибка открытия порта" & sPort, EventLogEntryType.Error, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                        EventLog1.WriteEntry("Ошибка открытия порта" & sPort, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                         Port.Close()
                         Return
                     End Try
                 End If
-                bAnswer = MercuryAuth(sAddress, True)
+                bAnswer = MercuryAuth(sAddress, False)
                 If bAnswer = True Then
                     iSerialNumber = GetSerialNumber(sAddress)
                     Dim iRatio As Integer() = GetRatio(sAddress)
@@ -84,13 +145,13 @@ Public Class EnergyCollectorService
                                      & " Реактивная энергия на начало суток: " & iDayEnergy(1) & vbCrLf _
                                      & " Коэффициент трансформации напряжения: " & iRatio(0) & vbCrLf _
                                      & " Коэффициент трансформации тока: " & iRatio(1) & vbCrLf _
-                                     , EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                                     , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                     Try
                         dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=Energy; Persist Security Info=False; User Id=energy; Password=energy"
 
                         dbConn.Open()
                     Catch ex As Exception
-                        EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message)
+                        EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                     End Try
                     Try
                         Dim dbCommand As OleDbCommand = dbConn.CreateCommand()
@@ -110,16 +171,18 @@ Public Class EnergyCollectorService
                         dbCommand.Parameters.Add("CurrentRatio", OleDbType.Integer).Value = iRatio(1)
                         dbCommand.ExecuteNonQuery()
                     Catch exdb As Exception
-                        EventLog1.WriteEntry("Ошибка записи в БД: " + exdb.Message)
+                        EventLog1.WriteEntry("Ошибка записи в БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                    Finally
+                        dbConn.Close()
                     End Try
-                    dbConn.Close()
+
                 End If
 
 
 
 
             Catch Ex As Exception
-                EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 Continue For
             Finally
                 Port.Close()
@@ -128,7 +191,7 @@ Public Class EnergyCollectorService
     End Sub
     Protected Overrides Sub OnStop()
 
-        EventLog1.WriteEntry("Служба остановлена", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+        EventLog1.WriteEntry("Служба остановлена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
     End Sub
     Function MercuryAuth(ByVal CollectorAddress As String, ByVal Admin As Boolean) As Boolean
@@ -150,7 +213,7 @@ Public Class EnergyCollectorService
             SendSerialData(bSendtoCom, 0, DataLenght)
             bReceiveFromCom = ReceiveSerialData(4)
         Catch ex As Exception
-            EventLog1.WriteEntry("Неправильный логин или пароль " & " Адрес: " & bAddress, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Неправильный логин или пароль " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return False
         End Try
         Return True
@@ -167,7 +230,7 @@ Public Class EnergyCollectorService
         If bReceiveFromComSerialNumber.Length <> 0 Then
             SerialNumber = bReceiveFromComSerialNumber(1) * 1000000 + bReceiveFromComSerialNumber(2) * 10000 + bReceiveFromComSerialNumber(3) * 100 + bReceiveFromComSerialNumber(4)
         Else
-            EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & bAddress, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             SerialNumber = 1
         End If
         Return SerialNumber
@@ -191,7 +254,7 @@ Public Class EnergyCollectorService
             iVoltageRatio = BitConverter.ToInt16(bVoltageRatioRaw.Reverse.ToArray, 0)
             iCurrentRatio = BitConverter.ToInt16(bCurrentRatioRaw.Reverse.ToArray, 0)
         Else
-            EventLog1.WriteEntry("Неправильный порт или адрес: " & " Адрес: " & bAddress, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Неправильный порт или адрес: " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             iVoltageRatio = 1
             iCurrentRatio = 1
         End If
@@ -247,7 +310,7 @@ Public Class EnergyCollectorService
                                                          .AddSeconds(CInt(Hex(bCurrentDateTimeFromCollectorRaw(0))))
 
         Else
-            EventLog1.WriteEntry("Не удалось прочитать время " & " Адрес: " & bAddress, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Не удалось прочитать время " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
         End If
         Return DateTimeFromCollector
@@ -293,7 +356,7 @@ Public Class EnergyCollectorService
         Try
             Port.Write(data, offset, count)
         Catch ex As Exception
-            EventLog1.WriteEntry("Ошибка отправки данных в порт ", EventLogEntryType.Error, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Ошибка отправки данных в порт ", EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return
         End Try
 
@@ -307,7 +370,7 @@ Public Class EnergyCollectorService
         Try
             Port.Read(bReturnByte, 0, DataLenght)
         Catch ex As Exception
-            EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return {}
         End Try
         Return bReturnByte
@@ -319,7 +382,7 @@ Public Class EnergyCollectorService
         Dim bSetDatetime, bReceiveFromCom As Byte()
         DateTimeCollector = GetDateTimeFromCollector(bAddress)
         If Date.Compare(Now.AddMinutes(-4), DateTimeCollector) > 0 Or Date.Compare(Now.AddMinutes(+4), DateTimeCollector) < 0 Then
-            EventLog1.WriteEntry("Корректировка более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Корректировка более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         Else
             bSeconds = Convert.ToInt32(DateTimeCollector.Second.ToString, 16)
             bMinutes = Convert.ToInt32(DateTimeCollector.Minute.ToString, 16)
@@ -329,12 +392,22 @@ Public Class EnergyCollectorService
             If Not Silent Then
                 Select Case bReceiveFromCom(1)
                     Case 4
-                        EventLog1.WriteEntry("Счетчик уже был синхронизирован в течение этих суток", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                        EventLog1.WriteEntry("Счетчик уже был синхронизирован в течение этих суток", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                         Exit Select
                     Case Is <> 0
-                        EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике", EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                        EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 End Select
             End If
         End If
     End Sub
 End Class
+
+Class Collector
+    Public Property SerialNumber As Integer
+    Public Property ComPortName As String
+    Public Property Address As String
+    Public Property CollectorGroup As Integer
+    Public Property Description As String
+End Class
+
+
