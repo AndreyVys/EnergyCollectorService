@@ -20,11 +20,6 @@
 
     Sub GetData()
         Dim iSerialNumber As Integer
-        Dim iSummaryEnergy = New Integer(1) {}
-        Dim iYearEnergy = New Integer(1) {}
-        Dim iMonthEnergy = New Integer(1) {}
-        Dim iDayEnergy = New Integer(1) {}
-        Dim iRatio = New Integer(1) {}
         Dim bAnswer As Boolean
 
 
@@ -67,27 +62,27 @@
                 bAnswer = MercuryAuth(sAddress, True)
                 If bAnswer = True Then
                     iSerialNumber = GetSerialNumber(sAddress)
-                    iRatio = GetRatio(sAddress)
-                    iSummaryEnergy = GetEnergy(sAddress, bAskSummaryEnergy)
-                    iYearEnergy = GetEnergy(sAddress, bAskYearEnergy)
-                    iMonthEnergy = GetEnergy(sAddress, bAskMonthEnergy)
-                    iDayEnergy = GetEnergy(sAddress, bAskDayEnergy)
+                    Dim iRatio As Integer() = GetRatio(sAddress)
+                    Dim iSummaryEnergy As Integer() = GetEnergy(sAddress, bAskSummaryEnergy)
+                    Dim iYearEnergy As Integer() = GetEnergy(sAddress, bAskYearEnergy)
+                    Dim iMonthEnergy As Integer() = GetEnergy(sAddress, bAskMonthEnergy)
+                    Dim iDayEnergy As Integer() = GetEnergy(sAddress, bAskDayEnergy)
                     'DoSyncTime(sPort, sAddress, True)
 
                     EventLog1.WriteEntry(Now.ToString _
-                                     & " Компорт: " & sPort _
-                                     & " Адрес счетчика: " & sAddress _
-                                     & " Серийный номер: " & iSerialNumber _
-                                     & " Активная энергия: " & iSummaryEnergy(0) _
-                                     & " Реактивная энергия: " & iSummaryEnergy(1) _
-                                     & " Активная энергия на начало года: " & iYearEnergy(0) _
-                                     & " Реактивная энергия на начало года: " & iYearEnergy(1) _
-                                     & " Активная энергия на начало месяца: " & iMonthEnergy(0) _
-                                     & " Реактивная энергия на начало месяца: " & iMonthEnergy(1) _
-                                     & " Активная энергия на начало суток: " & iDayEnergy(0) _
-                                     & " Реактивная энергия на начало суток: " & iDayEnergy(1) _
-                                     & " Коэффициент трансформации напряжения: " & iRatio(0) _
-                                     & " Коэффициент трансформации тока: " & iRatio(1) _
+                                     & " Компорт: " & sPort & vbCrLf _
+                                     & " Адрес счетчика: " & sAddress & vbCrLf _
+                                     & " Серийный номер: " & iSerialNumber & vbCrLf _
+                                     & " Активная энергия: " & iSummaryEnergy(0) & vbCrLf _
+                                     & " Реактивная энергия: " & iSummaryEnergy(1) & vbCrLf _
+                                     & " Активная энергия на начало года: " & iYearEnergy(0) & vbCrLf _
+                                     & " Реактивная энергия на начало года: " & iYearEnergy(1) & vbCrLf _
+                                     & " Активная энергия на начало месяца: " & iMonthEnergy(0) & vbCrLf _
+                                     & " Реактивная энергия на начало месяца: " & iMonthEnergy(1) & vbCrLf _
+                                     & " Активная энергия на начало суток: " & iDayEnergy(0) & vbCrLf _
+                                     & " Реактивная энергия на начало суток: " & iDayEnergy(1) & vbCrLf _
+                                     & " Коэффициент трансформации напряжения: " & iRatio(0) & vbCrLf _
+                                     & " Коэффициент трансформации тока: " & iRatio(1) & vbCrLf _
                                      , EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
                 End If
 
@@ -135,7 +130,6 @@
         Dim SerialNumber As Integer
         Dim bAddress As Byte
         bAddress = Byte.Parse(CollectorAddress)
-        'Запрос для коэффициента трансформации
         bAskSerialNumber = {bAddress, 8, 0}
         'Запрос для суммарной энергии 
         bReceiveFromComSerialNumber = SendCommandtoMercury(bAskSerialNumber, 10)
