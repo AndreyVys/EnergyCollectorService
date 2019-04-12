@@ -1,4 +1,5 @@
-﻿Public Class EnergyCollectorService
+﻿Imports System.Data.OleDb
+Public Class EnergyCollectorService
 
     Private eventId As Integer = 0
     Protected Overrides Sub OnStart(ByVal args() As String)
@@ -21,7 +22,7 @@
     Sub GetData()
         Dim iSerialNumber As Integer
         Dim bAnswer As Boolean
-
+        Dim dbConn As New OleDbConnection()
 
         Dim sPort, sAddress As String
 
@@ -43,7 +44,6 @@
 
         For i = 0 To Collectors.GetUpperBound(0)
             Try
-
                 sPort = Collectors(i, 0)
                 sAddress = Collectors(i, 1)
                 EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress, EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
@@ -56,6 +56,7 @@
                         Port.DiscardOutBuffer()
                     Catch ex As Exception
                         EventLog1.WriteEntry("Ошибка открытия порта" & sPort, EventLogEntryType.Error, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                        Port.Close()
                         Return
                     End Try
                 End If
@@ -84,7 +85,38 @@
                                      & " Коэффициент трансформации напряжения: " & iRatio(0) & vbCrLf _
                                      & " Коэффициент трансформации тока: " & iRatio(1) & vbCrLf _
                                      , EventLogEntryType.Information, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
+                    Try
+                        dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=Energy; Persist Security Info=False; User Id=energy; Password=energy"
+
+                        dbConn.Open()
+                    Catch ex As Exception
+                        EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message)
+                    End Try
+                    Try
+                        Dim dbCommand As OleDbCommand = dbConn.CreateCommand()
+                        dbCommand.CommandText = "insert into AccuEnergy ([datetime], [Port],[Address],[SerialNumber],[SummaryActiveEnergy],[SummaryReactiveEnergy],[YearActiveEnergy], [YearReactiveEnergy], [MonthActiveEnergy], [MonthReactiveEnergy], [DayActiveEnergy], [DayReactiveEnergy], [VoltageRatio], [CurrentRatio]) VALUES (getdate(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                        dbCommand.Parameters.Add("Port", OleDbType.[VarChar]).Value = sPort
+                        dbCommand.Parameters.Add("Address", OleDbType.[VarChar]).Value = sAddress
+                        dbCommand.Parameters.Add("SerialNumber", OleDbType.[Integer]).Value = iSerialNumber
+                        dbCommand.Parameters.Add("SummaryActiveEnergy", OleDbType.UnsignedInt).Value = iSummaryEnergy(0)
+                        dbCommand.Parameters.Add("SummaryReactiveEnergy", OleDbType.UnsignedInt).Value = iSummaryEnergy(1)
+                        dbCommand.Parameters.Add("YearActiveEnergy", OleDbType.UnsignedInt).Value = iYearEnergy(0)
+                        dbCommand.Parameters.Add("YearReactiveEnergy", OleDbType.UnsignedInt).Value = iYearEnergy(1)
+                        dbCommand.Parameters.Add("MonthActiveEnergy", OleDbType.UnsignedInt).Value = iMonthEnergy(0)
+                        dbCommand.Parameters.Add("MonthReactiveEnergy", OleDbType.UnsignedInt).Value = iMonthEnergy(1)
+                        dbCommand.Parameters.Add("DayActiveEnergy", OleDbType.UnsignedInt).Value = iDayEnergy(0)
+                        dbCommand.Parameters.Add("DayReactiveEnergy", OleDbType.UnsignedInt).Value = iDayEnergy(1)
+                        dbCommand.Parameters.Add("VoltageRatio", OleDbType.Integer).Value = iRatio(0)
+                        dbCommand.Parameters.Add("CurrentRatio", OleDbType.Integer).Value = iRatio(1)
+                        dbCommand.ExecuteNonQuery()
+                    Catch exdb As Exception
+                        EventLog1.WriteEntry("Ошибка записи в БД: " + exdb.Message)
+                    End Try
+                    dbConn.Close()
                 End If
+
+
+
 
             Catch Ex As Exception
                 EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
@@ -126,7 +158,6 @@
     End Function
     Function GetSerialNumber(ByVal CollectorAddress As String) As Integer
         Dim bAskSerialNumber, bReceiveFromComSerialNumber As Byte()
-        Dim bSerialNumberRaw As Byte() = New Byte(3) {}
         Dim SerialNumber As Integer
         Dim bAddress As Byte
         bAddress = Byte.Parse(CollectorAddress)
@@ -134,12 +165,7 @@
         'Запрос для суммарной энергии 
         bReceiveFromComSerialNumber = SendCommandtoMercury(bAskSerialNumber, 10)
         If bReceiveFromComSerialNumber.Length <> 0 Then
-            bSerialNumberRaw(0) = bReceiveFromComSerialNumber(1)
-            bSerialNumberRaw(1) = bReceiveFromComSerialNumber(2)
-            bSerialNumberRaw(2) = bReceiveFromComSerialNumber(3)
-            bSerialNumberRaw(3) = bReceiveFromComSerialNumber(4)
-            'Конвертируем из набора байтов в 16-ричное число
-            SerialNumber = BitConverter.ToInt16(bSerialNumberRaw.Reverse.ToArray, 0)
+            SerialNumber = bReceiveFromComSerialNumber(1) * 1000000 + bReceiveFromComSerialNumber(2) * 10000 + bReceiveFromComSerialNumber(3) * 100 + bReceiveFromComSerialNumber(4)
         Else
             EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & bAddress, EventLogEntryType.Warning, System.Math.Max(System.Threading.Interlocked.Increment(eventId), eventId - 1))
             SerialNumber = 1
