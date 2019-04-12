@@ -129,7 +129,10 @@ Public Class EnergyCollectorService
                     Dim iYearEnergy As Integer() = GetEnergy(sAddress, bAskYearEnergy)
                     Dim iMonthEnergy As Integer() = GetEnergy(sAddress, bAskMonthEnergy)
                     Dim iDayEnergy As Integer() = GetEnergy(sAddress, bAskDayEnergy)
-                    'DoSyncTime(sPort, sAddress, True)
+                    'Синхронизация времени раз в сутки в 0 часов и с 0 до 9 минут
+                    If Now.Hour = 0 And Now.Minute >= 0 And Now.Minute < 10 Then
+                        DoSyncTime(sAddress, False)
+                    End If
 
                     EventLog1.WriteEntry(Now.ToString _
                                      & " Компорт: " & sPort & vbCrLf _
@@ -146,37 +149,37 @@ Public Class EnergyCollectorService
                                      & " Коэффициент трансформации напряжения: " & iRatio(0) & vbCrLf _
                                      & " Коэффициент трансформации тока: " & iRatio(1) & vbCrLf _
                                      , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-                    Try
-                        dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=Energy; Persist Security Info=False; User Id=energy; Password=energy"
+                        Try
+                            dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=Energy; Persist Security Info=False; User Id=energy; Password=energy"
 
-                        dbConn.Open()
-                    Catch ex As Exception
-                        EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-                    End Try
-                    Try
-                        Dim dbCommand As OleDbCommand = dbConn.CreateCommand()
-                        dbCommand.CommandText = "insert into AccuEnergy ([datetime], [Port],[Address],[SerialNumber],[SummaryActiveEnergy],[SummaryReactiveEnergy],[YearActiveEnergy], [YearReactiveEnergy], [MonthActiveEnergy], [MonthReactiveEnergy], [DayActiveEnergy], [DayReactiveEnergy], [VoltageRatio], [CurrentRatio]) VALUES (getdate(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                        dbCommand.Parameters.Add("Port", OleDbType.[VarChar]).Value = sPort
-                        dbCommand.Parameters.Add("Address", OleDbType.[VarChar]).Value = sAddress
-                        dbCommand.Parameters.Add("SerialNumber", OleDbType.[Integer]).Value = iSerialNumber
-                        dbCommand.Parameters.Add("SummaryActiveEnergy", OleDbType.UnsignedInt).Value = iSummaryEnergy(0)
-                        dbCommand.Parameters.Add("SummaryReactiveEnergy", OleDbType.UnsignedInt).Value = iSummaryEnergy(1)
-                        dbCommand.Parameters.Add("YearActiveEnergy", OleDbType.UnsignedInt).Value = iYearEnergy(0)
-                        dbCommand.Parameters.Add("YearReactiveEnergy", OleDbType.UnsignedInt).Value = iYearEnergy(1)
-                        dbCommand.Parameters.Add("MonthActiveEnergy", OleDbType.UnsignedInt).Value = iMonthEnergy(0)
-                        dbCommand.Parameters.Add("MonthReactiveEnergy", OleDbType.UnsignedInt).Value = iMonthEnergy(1)
-                        dbCommand.Parameters.Add("DayActiveEnergy", OleDbType.UnsignedInt).Value = iDayEnergy(0)
-                        dbCommand.Parameters.Add("DayReactiveEnergy", OleDbType.UnsignedInt).Value = iDayEnergy(1)
-                        dbCommand.Parameters.Add("VoltageRatio", OleDbType.Integer).Value = iRatio(0)
-                        dbCommand.Parameters.Add("CurrentRatio", OleDbType.Integer).Value = iRatio(1)
-                        dbCommand.ExecuteNonQuery()
-                    Catch exdb As Exception
-                        EventLog1.WriteEntry("Ошибка записи в БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-                    Finally
-                        dbConn.Close()
-                    End Try
+                            dbConn.Open()
+                        Catch ex As Exception
+                            EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        End Try
+                        Try
+                            Dim dbCommand As OleDbCommand = dbConn.CreateCommand()
+                            dbCommand.CommandText = "insert into AccuEnergy ([datetime], [Port],[Address],[SerialNumber],[SummaryActiveEnergy],[SummaryReactiveEnergy],[YearActiveEnergy], [YearReactiveEnergy], [MonthActiveEnergy], [MonthReactiveEnergy], [DayActiveEnergy], [DayReactiveEnergy], [VoltageRatio], [CurrentRatio]) VALUES (getdate(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                            dbCommand.Parameters.Add("Port", OleDbType.[VarChar]).Value = sPort
+                            dbCommand.Parameters.Add("Address", OleDbType.[VarChar]).Value = sAddress
+                            dbCommand.Parameters.Add("SerialNumber", OleDbType.[Integer]).Value = iSerialNumber
+                            dbCommand.Parameters.Add("SummaryActiveEnergy", OleDbType.UnsignedInt).Value = iSummaryEnergy(0)
+                            dbCommand.Parameters.Add("SummaryReactiveEnergy", OleDbType.UnsignedInt).Value = iSummaryEnergy(1)
+                            dbCommand.Parameters.Add("YearActiveEnergy", OleDbType.UnsignedInt).Value = iYearEnergy(0)
+                            dbCommand.Parameters.Add("YearReactiveEnergy", OleDbType.UnsignedInt).Value = iYearEnergy(1)
+                            dbCommand.Parameters.Add("MonthActiveEnergy", OleDbType.UnsignedInt).Value = iMonthEnergy(0)
+                            dbCommand.Parameters.Add("MonthReactiveEnergy", OleDbType.UnsignedInt).Value = iMonthEnergy(1)
+                            dbCommand.Parameters.Add("DayActiveEnergy", OleDbType.UnsignedInt).Value = iDayEnergy(0)
+                            dbCommand.Parameters.Add("DayReactiveEnergy", OleDbType.UnsignedInt).Value = iDayEnergy(1)
+                            dbCommand.Parameters.Add("VoltageRatio", OleDbType.Integer).Value = iRatio(0)
+                            dbCommand.Parameters.Add("CurrentRatio", OleDbType.Integer).Value = iRatio(1)
+                            dbCommand.ExecuteNonQuery()
+                        Catch exdb As Exception
+                            EventLog1.WriteEntry("Ошибка записи в БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        Finally
+                            dbConn.Close()
+                        End Try
 
-                End If
+                    End If
 
 
 
@@ -382,7 +385,7 @@ Public Class EnergyCollectorService
         Dim bSetDatetime, bReceiveFromCom As Byte()
         DateTimeCollector = GetDateTimeFromCollector(bAddress)
         If Date.Compare(Now.AddMinutes(-4), DateTimeCollector) > 0 Or Date.Compare(Now.AddMinutes(+4), DateTimeCollector) < 0 Then
-            EventLog1.WriteEntry("Корректировка более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Корректировка счетчика " & Port.PortName.ToString & " " & bAddress.ToString & " более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         Else
             bSeconds = Convert.ToInt32(DateTimeCollector.Second.ToString, 16)
             bMinutes = Convert.ToInt32(DateTimeCollector.Minute.ToString, 16)
@@ -391,11 +394,13 @@ Public Class EnergyCollectorService
             bReceiveFromCom = SendCommandtoMercury(bSetDatetime, 4)
             If Not Silent Then
                 Select Case bReceiveFromCom(1)
+                    Case 0
+                        EventLog1.WriteEntry("Счетчик " & Port.PortName.ToString & " " & bAddress.ToString & " синхронизирован", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                     Case 4
-                        EventLog1.WriteEntry("Счетчик уже был синхронизирован в течение этих суток", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        EventLog1.WriteEntry("Счетчик " & Port.PortName.ToString & " " & bAddress.ToString & " уже был синхронизирован в течение этих суток", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                         Exit Select
                     Case Is <> 0
-                        EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике " & Port.PortName.ToString & " " & bAddress.ToString, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 End Select
             End If
         End If
