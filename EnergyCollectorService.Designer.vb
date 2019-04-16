@@ -42,12 +42,17 @@ Partial Class EnergyCollectorService
         Me.components = New System.ComponentModel.Container()
         Me.Port = New System.IO.Ports.SerialPort(Me.components)
         Me.EventLog1 = New System.Diagnostics.EventLog()
+        Me.ModbusPort = New System.IO.Ports.SerialPort(Me.components)
         CType(Me.EventLog1, System.ComponentModel.ISupportInitialize).BeginInit()
         '
         'EventLog1
         '
         Me.EventLog1.Log = "EnergyCollector"
         Me.EventLog1.Source = "EnergyCollector"
+        '
+        'ModbusPort
+        '
+        Me.ModbusPort.BaudRate = 115200
         '
         'EnergyCollectorService
         '
@@ -57,4 +62,5 @@ Partial Class EnergyCollectorService
     End Sub
     Friend WithEvents Port As IO.Ports.SerialPort
     Friend WithEvents EventLog1 As EventLog
+    Friend WithEvents ModbusPort As IO.Ports.SerialPort
 End Class
