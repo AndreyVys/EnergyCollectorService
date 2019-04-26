@@ -282,11 +282,14 @@ Public Class EnergyCollectorService
         bAddress = Byte.Parse(CollectorAddress)
         bAskSerialNumber = {bAddress, 8, 0}
         bReceiveFromComSerialNumber = SendCommandtoMercury(bAskSerialNumber, 10)
-        If bReceiveFromComSerialNumber.Length <> 0 Or ((bReceiveFromComSerialNumber(1) * 1000000 + bReceiveFromComSerialNumber(2) * 10000 + bReceiveFromComSerialNumber(3) * 100 + bReceiveFromComSerialNumber(4)) <> 0) Then
+        If bReceiveFromComSerialNumber.Length <> 0 Then
             SerialNumber = bReceiveFromComSerialNumber(1) * 1000000 + bReceiveFromComSerialNumber(2) * 10000 + bReceiveFromComSerialNumber(3) * 100 + bReceiveFromComSerialNumber(4)
         Else
             EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             SerialNumber = 0
+        End If
+        If SerialNumber = 0 Then
+            EventLog1.WriteEntry("Серийный номер равен нулю у счетчика " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         End If
         Return SerialNumber
     End Function
