@@ -282,7 +282,7 @@ Public Class EnergyCollectorService
         bAddress = Byte.Parse(CollectorAddress)
         bAskSerialNumber = {bAddress, 8, 0}
         bReceiveFromComSerialNumber = SendCommandtoMercury(bAskSerialNumber, 10)
-        If bReceiveFromComSerialNumber.Length <> 0 Then
+        If bReceiveFromComSerialNumber.Length <> 0 Or ((bReceiveFromComSerialNumber(1) * 1000000 + bReceiveFromComSerialNumber(2) * 10000 + bReceiveFromComSerialNumber(3) * 100 + bReceiveFromComSerialNumber(4)) <> 0) Then
             SerialNumber = bReceiveFromComSerialNumber(1) * 1000000 + bReceiveFromComSerialNumber(2) * 10000 + bReceiveFromComSerialNumber(3) * 100 + bReceiveFromComSerialNumber(4)
         Else
             EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
@@ -301,7 +301,8 @@ Public Class EnergyCollectorService
         bAddress = Byte.Parse(CollectorAddress)
         bAskRatio = {bAddress, 8, 2}
         bReceiveFromComRatio = SendCommandtoMercury(bAskRatio, 7)
-        If bReceiveFromComRatio.Length <> 0 Then
+
+        If bReceiveFromComRatio.Length <> 0 Or CheckMercuryAnswer(bReceiveFromComRatio, bAddress) Then
             bVoltageRatioRaw(0) = bReceiveFromComRatio(1)
             bVoltageRatioRaw(1) = bReceiveFromComRatio(2)
             bCurrentRatioRaw(0) = bReceiveFromComRatio(3)
@@ -311,8 +312,8 @@ Public Class EnergyCollectorService
             iCurrentRatio = BitConverter.ToInt16(bCurrentRatioRaw.Reverse.ToArray, 0)
         Else
             EventLog1.WriteEntry("Неправильный порт или адрес: " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-            iVoltageRatio = 1
-            iCurrentRatio = 1
+            iVoltageRatio = 0
+            iCurrentRatio = 0
         End If
         Return {iVoltageRatio, iCurrentRatio}
 
@@ -327,19 +328,29 @@ Public Class EnergyCollectorService
 
         bAddress(0) = Byte.Parse(CollectorAddress)
         bAsk = bAddress.Concat(bAskEnergy).ToArray
-        bReceiveFromComEnergy = SendCommandtoMercury(bAsk, 19)
+        Dim AskLoop = 0
+        Do
+            bReceiveFromComEnergy = SendCommandtoMercury(bAsk, 19)
+            AskLoop += 1
 
-        bActiveEnergyRaw(0) = bReceiveFromComEnergy(2)
-        bActiveEnergyRaw(1) = bReceiveFromComEnergy(1)
-        bActiveEnergyRaw(2) = bReceiveFromComEnergy(4)
-        bActiveEnergyRaw(3) = bReceiveFromComEnergy(3)
+        Loop Until CheckMercuryAnswer(bReceiveFromComEnergy, Byte.Parse(CollectorAddress)) Or AskLoop = 3
+        If CheckMercuryAnswer(bReceiveFromComEnergy, Byte.Parse(CollectorAddress)) Then
 
-        bReactiveEnergyRaw(0) = bReceiveFromComEnergy(10)
-        bReactiveEnergyRaw(1) = bReceiveFromComEnergy(9)
-        bReactiveEnergyRaw(2) = bReceiveFromComEnergy(12)
-        bReactiveEnergyRaw(3) = bReceiveFromComEnergy(11)
-        iActiveEnergy = BitConverter.ToUInt32(bActiveEnergyRaw.Reverse.ToArray, 0)
-        iReactiveEnergy = BitConverter.ToUInt32(bReactiveEnergyRaw.Reverse.ToArray, 0)
+            bActiveEnergyRaw(0) = bReceiveFromComEnergy(2)
+            bActiveEnergyRaw(1) = bReceiveFromComEnergy(1)
+            bActiveEnergyRaw(2) = bReceiveFromComEnergy(4)
+            bActiveEnergyRaw(3) = bReceiveFromComEnergy(3)
+
+            bReactiveEnergyRaw(0) = bReceiveFromComEnergy(10)
+            bReactiveEnergyRaw(1) = bReceiveFromComEnergy(9)
+            bReactiveEnergyRaw(2) = bReceiveFromComEnergy(12)
+            bReactiveEnergyRaw(3) = bReceiveFromComEnergy(11)
+            iActiveEnergy = BitConverter.ToUInt32(bActiveEnergyRaw.Reverse.ToArray, 0)
+            iReactiveEnergy = BitConverter.ToUInt32(bReactiveEnergyRaw.Reverse.ToArray, 0)
+        Else
+            iActiveEnergy = 0
+            iReactiveEnergy = 0
+        End If
 
         Return {iActiveEnergy, iReactiveEnergy}
 
@@ -355,7 +366,7 @@ Public Class EnergyCollectorService
         bAskDatetime = {bAddress, 4, 0}
 
         bReceiveFromComDateTime = SendCommandtoMercury(bAskDatetime, 11)
-        If bReceiveFromComDateTime.Length <> 0 Then
+        If bReceiveFromComDateTime.Length <> 0 Or CheckMercuryAnswer(bReceiveFromComDateTime, bAddress) Then
             'секунды, минуты, часы, день недели, число, месяц, год, признак зима/лето
             Array.Copy(bReceiveFromComDateTime, 1, bCurrentDateTimeFromCollectorRaw, 0, 8)
 
@@ -484,16 +495,36 @@ Public Class EnergyCollectorService
             MsgBox(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
         End Try
     End Sub
-    Sub SavetoBase(Port As String, Address As String, SerialNumber As Integer, ActiveEnergy As UInteger, ReactiveEnergy As UInteger, YearActiveEnergy As UInteger, YearReactiveEnergy As UInteger,
-                   MonthActiveEnergy As UInteger, MonthReactiveEnergy As UInteger, DayActiveEnergy As UInteger, DayReactiveEnergy As UInteger, VoltageRatio As Integer, CurrentRatio As Integer, CollectorType As Integer)
+
+    Function CheckMercuryAnswer(ByVal bAnswer As Byte(), CollectorNumber As Byte) As Boolean
+        Dim CRC As Byte() = {0, 0}
+        Dim Data = bAnswer.Clone()
+        Array.Copy(Data, Data.Length - 2, CRC, 0, 2)
+        Array.Resize(Data, Data.Length - 2)
+        Dim CalcCRC As Byte() = CRC16(Data)
+        Return (CRC.SequenceEqual(CalcCRC) And bAnswer(0) = CollectorNumber)
+    End Function
+    Function SavetoBase(Port As String, Address As String, SerialNumber As Integer, ActiveEnergy As UInteger, ReactiveEnergy As UInteger, YearActiveEnergy As UInteger, YearReactiveEnergy As UInteger,
+                   MonthActiveEnergy As UInteger, MonthReactiveEnergy As UInteger, DayActiveEnergy As UInteger, DayReactiveEnergy As UInteger, VoltageRatio As Integer, CurrentRatio As Integer, CollectorType As Integer) As Boolean
         Dim dbConn As New OleDbConnection()
         ' Подключаемся к базе для записи данных
+        If ((ActiveEnergy = 0 Or ReactiveEnergy = 0 Or YearActiveEnergy = 0 Or YearReactiveEnergy = 0 Or MonthActiveEnergy = 0 Or MonthReactiveEnergy = 0 Or DayActiveEnergy = 0 _
+            Or DayReactiveEnergy = 0 Or VoltageRatio = 0 Or CurrentRatio = 0) And CollectorType = 1) Or ((ActiveEnergy = 0 Or ReactiveEnergy = 0) And CollectorType = 2) Then
+            EventLog1.WriteEntry("Ошибка получения данных " & " Активная энергия: " & ActiveEnergy & " Реактивная энергия: " & ReactiveEnergy & " Активная энергия за год: " _
+                                 & YearActiveEnergy & " Реактивная энергия за год: " & YearReactiveEnergy & " Активная энергия за месяц: " & MonthActiveEnergy & " Реактивная энергия за месяц: " _
+                                 & MonthReactiveEnergy & " Активная энергия за день: " & DayActiveEnergy & " Реактивная энергия за день: " & DayReactiveEnergy _
+                                 & " Коэффициент трансформации напряжения: " & VoltageRatio & " Коэффициент трансформации тока: " & CurrentRatio _
+                                 , EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            Return False
+        End If
         Try
             dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=Energy; Persist Security Info=False; User Id=energy; Password=energy"
             dbConn.Open()
         Catch ex As Exception
             EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            Return False
         End Try
+
         Try
             ' Делаем запрос
             Dim dbCommand As OleDbCommand = dbConn.CreateCommand()
@@ -513,12 +544,17 @@ Public Class EnergyCollectorService
             dbCommand.Parameters.Add("CurrentRatio", OleDbType.Integer).Value = CurrentRatio
             dbCommand.Parameters.Add("CollectorType", OleDbType.Integer).Value = CollectorType
             dbCommand.ExecuteNonQuery()
+            dbConn.Close()
+            Return True
         Catch exdb As Exception
             EventLog1.WriteEntry("Ошибка записи в БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            dbConn.Close()
+            Return False
         End Try
         ' Закрываем соединение с базой
         dbConn.Close()
-    End Sub
+        Return False
+    End Function
 End Class
 
 Class Collector
