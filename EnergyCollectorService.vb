@@ -183,8 +183,8 @@ Public Class EnergyCollectorService
                                      & " Коэффициент трансформации тока: " & iRatio(1) & vbCrLf _
                                      , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
-                        SavetoBase(sPort, sAddress, iSerialNumber, iSummaryEnergy(0), iSummaryEnergy(1), iYearEnergy(0), iYearEnergy(1),
-                                   iMonthEnergy(0), iMonthEnergy(1), iDayEnergy(0), iDayEnergy(1), iRatio(0), iRatio(1), 1)
+                        SavetoBase(sPort, sAddress, iSerialNumber, iSummaryEnergy(0) * iRatio(0) * iRatio(1) / 1000, iSummaryEnergy(1) * iRatio(0) * iRatio(1) / 1000, iYearEnergy(0) * iRatio(0) * iRatio(1) / 1000, iYearEnergy(1) * iRatio(0) * iRatio(1) / 1000,
+                                   iMonthEnergy(0) * iRatio(0) * iRatio(1) / 1000, iMonthEnergy(1) * iRatio(0) * iRatio(1) / 1000, iDayEnergy(0) * iRatio(0) * iRatio(1) / 1000, iDayEnergy(1) * iRatio(0) * iRatio(1) / 1000, iRatio(0), iRatio(1), 1)
                         SerialPort.Close()
                     End If
                 Else
@@ -203,34 +203,38 @@ Public Class EnergyCollectorService
                             Continue For
                         End Try
                     End If
+                    Try
+                        Dim master As Modbus.Device.IModbusSerialMaster = Modbus.Device.ModbusSerialMaster.CreateRtu(ModbusPort)
+                        master.Transport.Retries = 0
+                        master.Transport.ReadTimeout = 500  'millionsecs
 
-                    Dim master As Modbus.Device.IModbusSerialMaster = Modbus.Device.ModbusSerialMaster.CreateRtu(ModbusPort)
-                    master.Transport.Retries = 0
-                    master.Transport.ReadTimeout = 500  'millionsecs
+                        If Now.Hour = 0 And Now.Minute >= 0 And Now.Minute < 10 Then
+                            Dim DateTimeToSatec As UShort() = {Now.Second, Now.Minute, Now.Hour, Now.Day, Now.Month, Now.Year - 2000}
+                            ModbusDataWriter(master, Collector.Address, 4352, DateTimeToSatec)
+                        End If
+                        Dim SatecActiveEnergy As UShort() = ModbusDataReader(master, Collector.Address, 289, 2)
+                        If SatecActiveEnergy.Length <> 0 Then
+                            Dim iActiveEnergy = SatecActiveEnergy(1) * 10000 + SatecActiveEnergy(0)
+                            Dim SatecReactiveEnergy As UShort() = ModbusDataReader(master, Collector.Address, 293, 2)
+                            Dim iReactiveEnergy = SatecReactiveEnergy(1) * 10000 + SatecReactiveEnergy(0)
+                            Dim SatecSerial = ModbusDataReader(master, Collector.Address, 46080, 2)
+                            iSerialNumber = SatecSerial(1) * 10000 + SatecSerial(0)
 
-                    If Now.Hour = 0 And Now.Minute >= 0 And Now.Minute < 10 Then
-                        Dim DateTimeToSatec As UShort() = {Now.Second, Now.Minute, Now.Hour, Now.Day, Now.Month, Now.Year - 2000}
-                        ModbusDataWriter(master, Collector.Address, 4352, DateTimeToSatec)
-                    End If
-                    Dim SatecActiveEnergy As UShort() = ModbusDataReader(master, Collector.Address, 289, 2)
-                    If SatecActiveEnergy.Length <> 0 Then
-                        Dim iActiveEnergy = SatecActiveEnergy(1) * 10000 + SatecActiveEnergy(0)
-                        Dim SatecReactiveEnergy As UShort() = ModbusDataReader(master, Collector.Address, 293, 2)
-                        Dim iReactiveEnergy = SatecReactiveEnergy(1) * 10000 + SatecReactiveEnergy(0)
-                        Dim SatecSerial = ModbusDataReader(master, Collector.Address, 46080, 2)
-                        iSerialNumber = SatecSerial(1) * 10000 + SatecSerial(0)
+                            EventLog1.WriteEntry(Now.ToString _
+                                                               & " Компорт: " & sPort & vbCrLf _
+                                                               & " Адрес счетчика: " & sAddress & vbCrLf _
+                                                               & " Серийный номер: " & iSerialNumber & vbCrLf _
+                                                               & " Активная энергия: " & iActiveEnergy & vbCrLf _
+                                                               & " Реактивная энергия: " & iReactiveEnergy & vbCrLf _
+                                                                 , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
-                        EventLog1.WriteEntry(Now.ToString _
-                                                           & " Компорт: " & sPort & vbCrLf _
-                                                           & " Адрес счетчика: " & sAddress & vbCrLf _
-                                                           & " Серийный номер: " & iSerialNumber & vbCrLf _
-                                                           & " Активная энергия: " & iActiveEnergy & vbCrLf _
-                                                           & " Реактивная энергия: " & iReactiveEnergy & vbCrLf _
-                                                             , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                            SavetoBase(sPort, sAddress, iSerialNumber, iActiveEnergy, iReactiveEnergy, 0, 0, 0, 0, 0, 0, 1, 1, 2)
 
-                        SavetoBase(sPort, sAddress, iSerialNumber, iActiveEnergy, iReactiveEnergy, 0, 0, 0, 0, 0, 0, 1, 1, 2)
-                        ModbusPort.Close()
-                    End If
+                            ModbusPort.Close()
+                        End If
+                    Catch Ex As Exception
+                        EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                    End Try
                 End If
             Catch Ex As Exception
                 EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
