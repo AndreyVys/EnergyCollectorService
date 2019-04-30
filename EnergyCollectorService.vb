@@ -183,8 +183,8 @@ Public Class EnergyCollectorService
                                      & " Коэффициент трансформации тока: " & iRatio(1) & vbCrLf _
                                      , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
-                        SavetoBase(sPort, sAddress, iSerialNumber, iSummaryEnergy(0) * iRatio(0) * iRatio(1) / 1000, iSummaryEnergy(1) * iRatio(0) * iRatio(1) / 1000, iYearEnergy(0) * iRatio(0) * iRatio(1) / 1000, iYearEnergy(1) * iRatio(0) * iRatio(1) / 1000,
-                                   iMonthEnergy(0) * iRatio(0) * iRatio(1) / 1000, iMonthEnergy(1) * iRatio(0) * iRatio(1) / 1000, iDayEnergy(0) * iRatio(0) * iRatio(1) / 1000, iDayEnergy(1) * iRatio(0) * iRatio(1) / 1000, iRatio(0), iRatio(1), 1)
+                        SavetoBase(sPort, sAddress, iSerialNumber, (iSummaryEnergy(0) * iRatio(0) * iRatio(1)) / 1000, (iSummaryEnergy(1) * iRatio(0) * iRatio(1)) / 1000, (iYearEnergy(0) * iRatio(0) * iRatio(1)) / 1000, (iYearEnergy(1) * iRatio(0) * iRatio(1)) / 1000,
+                                   (iMonthEnergy(0) * iRatio(0) * iRatio(1)) / 1000, (iMonthEnergy(1) * iRatio(0) * iRatio(1)) / 1000, (iDayEnergy(0) * iRatio(0) * iRatio(1)) / 1000, (iDayEnergy(1) * iRatio(0) * iRatio(1)) / 1000, iRatio(0), iRatio(1), 1)
                         SerialPort.Close()
                     End If
                 Else
@@ -234,10 +234,13 @@ Public Class EnergyCollectorService
                         End If
                     Catch Ex As Exception
                         EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        ModbusPort.Close()
+                        Continue For
                     End Try
                 End If
             Catch Ex As Exception
                 EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                ModbusPort.Close()
                 Continue For
             End Try
         Next
@@ -307,7 +310,14 @@ Public Class EnergyCollectorService
         Dim bAddress As Byte
         bAddress = Byte.Parse(CollectorAddress)
         bAskRatio = {bAddress, 8, 2}
-        bReceiveFromComRatio = SendCommandtoMercury(bAskRatio, 7)
+        Dim AskLoop = 0
+
+        Do
+            bReceiveFromComRatio = SendCommandtoMercury(bAskRatio, 7)
+            AskLoop += 1
+
+        Loop Until CheckMercuryAnswer(bReceiveFromComRatio, Byte.Parse(CollectorAddress)) Or AskLoop = 3
+
 
         If bReceiveFromComRatio.Length <> 0 Or CheckMercuryAnswer(bReceiveFromComRatio, bAddress) Then
             bVoltageRatioRaw(0) = bReceiveFromComRatio(1)
@@ -521,7 +531,7 @@ Public Class EnergyCollectorService
                                  & YearActiveEnergy & " Реактивная энергия за год: " & YearReactiveEnergy & " Активная энергия за месяц: " & MonthActiveEnergy & " Реактивная энергия за месяц: " _
                                  & MonthReactiveEnergy & " Активная энергия за день: " & DayActiveEnergy & " Реактивная энергия за день: " & DayReactiveEnergy _
                                  & " Коэффициент трансформации напряжения: " & VoltageRatio & " Коэффициент трансформации тока: " & CurrentRatio _
-                                 , EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                                 , EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return False
         End If
         Try
