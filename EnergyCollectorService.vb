@@ -1,7 +1,7 @@
 ﻿Imports System.Data.OleDb
 
 Public Class EnergyCollectorService
-
+    Dim GetDataIsProgress As Boolean
     Private eventId As Integer = 0
     Private ReadOnly timer As Timers.Timer = New Timers.Timer With {
             .Enabled = True,
@@ -22,17 +22,24 @@ Public Class EnergyCollectorService
 
     Public Sub OnTimer(sender As Object, args As Timers.ElapsedEventArgs)
         EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-        GetData()
+        If GetDataIsProgress Then
+            GetData()
+        Else
+            EventLog1.WriteEntry(Now.ToString & " Предыдущий опрос не окончен", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        End If
     End Sub
 
     Protected Overrides Sub OnStop()
         timer.Stop()
+        timer.Close()
+        timer.Dispose()
         EventLog1.WriteEntry("Служба остановлена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
 
     End Sub
 
     Public Sub GetData()
+
         Dim SerialNumber, CollectorType, BaudRate, SerialNumberFromDB, CollectorGroupFromDB, CollectorTypeFromDB, BaudRateFromDB As Integer
         Dim AnswerisOk As Boolean
 
@@ -49,6 +56,9 @@ Public Class EnergyCollectorService
         ' Энергия на начало суток
         Dim AskDayEnergy As Byte() = {5, &HC0, 0}
         Dim dbConn As New OleDbConnection()
+
+        GetDataIsProgress = True
+
         Try
             ' Подключаемся к базе
             dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=energy; Persist Security Info=False; User Id=energy; Password=energy"
@@ -249,6 +259,7 @@ Public Class EnergyCollectorService
                 Continue For
             End Try
         Next
+        GetDataIsProgress = False
     End Sub
 
     Public Function MercuryAuth(ByVal CollectorAddress As String, ByVal Admin As Boolean) As Boolean
