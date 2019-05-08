@@ -3,19 +3,21 @@
 Public Class EnergyCollectorService
 
     Private eventId As Integer = 0
+    Private ReadOnly timer As Timers.Timer = New Timers.Timer With {
+            .Enabled = True,
+            .Interval = 10 * 60000,
+            .AutoReset = True
+        }
     Protected Overrides Sub OnStart(ByVal args() As String)
         ' Добавьте здесь код запуска службы. Этот метод должен настроить все необходимое
         ' для успешной работы службы.
         EventLog1.WriteEntry("Служба запущена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         'Создаем таймер 
-        Dim timer As Timers.Timer = New Timers.Timer With {
-            .Enabled = True,
-            .Interval = 10 * 60 * 1000
-        }
+
         'Запускаем Ontimer при срабатывании таймера 
         AddHandler timer.Elapsed, AddressOf OnTimer
         timer.Start()
-        GetData()
+        '        GetData()
     End Sub
 
     Public Sub OnTimer(sender As Object, args As Timers.ElapsedEventArgs)
@@ -23,24 +25,29 @@ Public Class EnergyCollectorService
         GetData()
     End Sub
 
+    Protected Overrides Sub OnStop()
+        timer.Stop()
+        EventLog1.WriteEntry("Служба остановлена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
 
-    Sub GetData()
-        Dim iSerialNumber, iCollectorType, iBaudRate, iSerialNumberFromDB, iCollectorGroupFromDB, iCollectorTypeFromDB, iBaudRateFromDB As Integer
-        Dim bAnswer As Boolean
+    End Sub
 
-        Dim sPort, sAddress, sComPortNameFromDB, sAddressFromDB, sDescriptionFromDB As String
+    Public Sub GetData()
+        Dim SerialNumber, CollectorType, BaudRate, SerialNumberFromDB, CollectorGroupFromDB, CollectorTypeFromDB, BaudRateFromDB As Integer
+        Dim AnswerisOk As Boolean
+
+        Dim ComPortName, Address, ComPortNameFromDB, AddressFromDB, DescriptionFromDB As String
         Dim Collectors As New List(Of Collector)()
 
         ' Энергия от сброса
-        Dim bAskSummaryEnergy As Byte() = {5, 0, 0}
+        Dim AskSummaryEnergy As Byte() = {5, 0, 0}
         ' Энергия на начало года
-        Dim bAskYearEnergy As Byte() = {5, &H90, 0}
+        Dim AskYearEnergy As Byte() = {5, &H90, 0}
         ' Энергия на начало месяца
-        Dim bMonth As Byte = &HB0 + Today.Month
-        Dim bAskMonthEnergy As Byte() = {5, bMonth, 0}
+        Dim Month As Byte = &HB0 + Today.Month
+        Dim AskMonthEnergy As Byte() = {5, Month, 0}
         ' Энергия на начало суток
-        Dim bAskDayEnergy As Byte() = {5, &HC0, 0}
+        Dim AskDayEnergy As Byte() = {5, &HC0, 0}
         Dim dbConn As New OleDbConnection()
         Try
             ' Подключаемся к базе
@@ -60,145 +67,143 @@ Public Class EnergyCollectorService
             While (reader.Read())
                 ' Если пустое значение, то присваиваем переменной 0
                 If Not reader.IsDBNull(reader.GetOrdinal("SerialNumber")) Then
-                    iSerialNumberFromDB = reader(reader.GetOrdinal("SerialNumber"))
+                    SerialNumberFromDB = reader(reader.GetOrdinal("SerialNumber"))
                 Else
-                    iSerialNumberFromDB = 0
+                    SerialNumberFromDB = 0
                 End If
 
                 If Not reader.IsDBNull(reader.GetOrdinal("ComPortName")) Then
-                    sComPortNameFromDB = reader(reader.GetOrdinal("ComPortName"))
+                    ComPortNameFromDB = reader(reader.GetOrdinal("ComPortName"))
                 Else
-                    sComPortNameFromDB = ""
+                    ComPortNameFromDB = ""
                 End If
 
                 If Not reader.IsDBNull(reader.GetOrdinal("Address")) Then
-                    sAddressFromDB = reader(reader.GetOrdinal("Address"))
+                    AddressFromDB = reader(reader.GetOrdinal("Address"))
                 Else
-                    sAddressFromDB = ""
+                    AddressFromDB = ""
                 End If
 
                 If Not reader.IsDBNull(reader.GetOrdinal("CollectorGroup")) Then
-                    iCollectorGroupFromDB = reader(reader.GetOrdinal("CollectorGroup"))
+                    CollectorGroupFromDB = reader(reader.GetOrdinal("CollectorGroup"))
                 Else
-                    iCollectorGroupFromDB = 0
+                    CollectorGroupFromDB = 0
                 End If
 
                 If Not reader.IsDBNull(reader.GetOrdinal("Description")) Then
-                    sDescriptionFromDB = reader(reader.GetOrdinal("Description"))
+                    DescriptionFromDB = reader(reader.GetOrdinal("Description"))
                 Else
-                    sDescriptionFromDB = ""
+                    DescriptionFromDB = ""
                 End If
 
                 If Not reader.IsDBNull(reader.GetOrdinal("BaudRate")) Then
-                    iBaudRateFromDB = reader(reader.GetOrdinal("BaudRate"))
+                    BaudRateFromDB = reader(reader.GetOrdinal("BaudRate"))
                 Else
-                    iBaudRateFromDB = 0
+                    BaudRateFromDB = 0
                 End If
 
                 If Not reader.IsDBNull(reader.GetOrdinal("CollectorType")) Then
-                    iCollectorTypeFromDB = reader(reader.GetOrdinal("CollectorType"))
+                    CollectorTypeFromDB = reader(reader.GetOrdinal("CollectorType"))
                 Else
-                    iCollectorTypeFromDB = 0
+                    CollectorTypeFromDB = 0
                 End If
 
                 EventLog1.WriteEntry(Now.ToString _
                                      & " Добавлен счетчик " _
-                                     & " Компорт: " & sComPortNameFromDB & vbCrLf _
-                                     & " Скорость компорта: " & iBaudRateFromDB & vbCrLf _
-                                     & " Тип счетчика: " & iCollectorTypeFromDB & vbCrLf _
-                                     & " Адрес счетчика: " & sAddressFromDB & vbCrLf _
-                                     & " Серийный номер: " & iSerialNumberFromDB & vbCrLf _
-                                     & " Группа: " & iCollectorGroupFromDB & vbCrLf _
-                                     & " Описание: " & sDescriptionFromDB & vbCrLf _
+                                     & " Компорт: " & ComPortNameFromDB & vbCrLf _
+                                     & " Скорость компорта: " & BaudRateFromDB & vbCrLf _
+                                     & " Тип счетчика: " & CollectorTypeFromDB & vbCrLf _
+                                     & " Адрес счетчика: " & AddressFromDB & vbCrLf _
+                                     & " Серийный номер: " & SerialNumberFromDB & vbCrLf _
+                                     & " Группа: " & CollectorGroupFromDB & vbCrLf _
+                                     & " Описание: " & DescriptionFromDB & vbCrLf _
                                      , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
-                Collectors.Add(New Collector() With {.SerialNumber = iSerialNumberFromDB,
-                                                     .ComPortName = sComPortNameFromDB,
-                                                     .BaudRate = iBaudRateFromDB,
-                                                     .Type = iCollectorTypeFromDB,
-                                                     .Address = sAddressFromDB,
-                                                     .Group = iCollectorGroupFromDB,
-                                                     .Description = sDescriptionFromDB})
+                Collectors.Add(New Collector() With {.SerialNumber = SerialNumberFromDB,
+                                                     .ComPortName = ComPortNameFromDB,
+                                                     .BaudRate = BaudRateFromDB,
+                                                     .Type = CollectorTypeFromDB,
+                                                     .Address = AddressFromDB,
+                                                     .Group = CollectorGroupFromDB,
+                                                     .Description = DescriptionFromDB})
             End While
             ' закрываем ридер
             reader.Close()
         Catch exdb As Exception
             EventLog1.WriteEntry("Ошибка чтения БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-        Finally
-            dbConn.Close()
         End Try
-
+        dbConn.Close()
         ' Начинаем опрашивать счетчики
         For Each Collector As Collector In Collectors
             Try
-                sPort = Collector.ComPortName
-                sAddress = Collector.Address
-                iCollectorType = Collector.Type
-                iBaudRate = Collector.BaudRate
-                EventLog1.WriteEntry("Компорт: " & sPort & "   Адрес счетчика: " & sAddress & " Скорость порта: " & iBaudRate & " Тип счетчика: " & iCollectorType, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-                If iCollectorType = 1 Then
+                ComPortName = Collector.ComPortName
+                Address = Collector.Address
+                CollectorType = Collector.Type
+                BaudRate = Collector.BaudRate
+                EventLog1.WriteEntry("Компорт: " & ComPortName & "   Адрес счетчика: " & Address & " Скорость порта: " & BaudRate & " Тип счетчика: " & CollectorType, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                If CollectorType = 1 Then
 
                     If Not SerialPort.IsOpen Then
                         ' Открываем компорт
-                        SerialPort.PortName = sPort
+                        SerialPort.PortName = ComPortName
                         SerialPort.ReadTimeout = 5000
-                        SerialPort.BaudRate = iBaudRate
+                        SerialPort.BaudRate = BaudRate
                         Try
                             SerialPort.Open()
                             SerialPort.DiscardInBuffer()
                             SerialPort.DiscardOutBuffer()
                         Catch ex As Exception
-                            EventLog1.WriteEntry("Ошибка открытия порта " & sPort, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                            EventLog1.WriteEntry("Ошибка открытия порта " & ComPortName, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                             SerialPort.Close()
                             Continue For
                         End Try
                     End If
 
-                    bAnswer = MercuryAuth(sAddress, False)
-                    If bAnswer = True Then
-                        iSerialNumber = GetMercurySerialNumber(sAddress)
-                        Dim iRatio As Integer() = GetMercuryRatio(sAddress)
-                        Dim iSummaryEnergy As Integer() = GetMercuryEnergy(sAddress, bAskSummaryEnergy)
-                        Dim iYearEnergy As Integer() = GetMercuryEnergy(sAddress, bAskYearEnergy)
-                        Dim iMonthEnergy As Integer() = GetMercuryEnergy(sAddress, bAskMonthEnergy)
-                        Dim iDayEnergy As Integer() = GetMercuryEnergy(sAddress, bAskDayEnergy)
+                    AnswerisOk = MercuryAuth(Address, False)
+                    If AnswerisOk = True Then
+                        SerialNumber = GetMercurySerialNumber(Address)
+                        Dim Ratio As Integer() = GetMercuryRatio(Address)
+                        Dim SummaryEnergy As Integer() = GetMercuryEnergy(Address, AskSummaryEnergy)
+                        Dim YearEnergy As Integer() = GetMercuryEnergy(Address, AskYearEnergy)
+                        Dim MonthEnergy As Integer() = GetMercuryEnergy(Address, AskMonthEnergy)
+                        Dim DayEnergy As Integer() = GetMercuryEnergy(Address, AskDayEnergy)
                         'Синхронизация времени раз в сутки в 0 часов и с 0 до 9 минут
                         If Now.Hour = 0 And Now.Minute >= 0 And Now.Minute < 10 Then
-                            DoSyncTimeMercury(sAddress, False)
+                            DoSyncTimeMercury(Address, False)
                         End If
 
                         EventLog1.WriteEntry(Now.ToString _
-                                     & " Компорт: " & sPort & vbCrLf _
-                                     & " Адрес счетчика: " & sAddress & vbCrLf _
-                                     & " Серийный номер: " & iSerialNumber & vbCrLf _
-                                     & " Активная энергия: " & iSummaryEnergy(0) & vbCrLf _
-                                     & " Реактивная энергия: " & iSummaryEnergy(1) & vbCrLf _
-                                     & " Активная энергия на начало года: " & iYearEnergy(0) & vbCrLf _
-                                     & " Реактивная энергия на начало года: " & iYearEnergy(1) & vbCrLf _
-                                     & " Активная энергия на начало месяца: " & iMonthEnergy(0) & vbCrLf _
-                                     & " Реактивная энергия на начало месяца: " & iMonthEnergy(1) & vbCrLf _
-                                     & " Активная энергия на начало суток: " & iDayEnergy(0) & vbCrLf _
-                                     & " Реактивная энергия на начало суток: " & iDayEnergy(1) & vbCrLf _
-                                     & " Коэффициент трансформации напряжения: " & iRatio(0) & vbCrLf _
-                                     & " Коэффициент трансформации тока: " & iRatio(1) & vbCrLf _
+                                     & " Компорт: " & ComPortName & vbCrLf _
+                                     & " Адрес счетчика: " & Address & vbCrLf _
+                                     & " Серийный номер: " & SerialNumber & vbCrLf _
+                                     & " Активная энергия: " & SummaryEnergy(0) & vbCrLf _
+                                     & " Реактивная энергия: " & SummaryEnergy(1) & vbCrLf _
+                                     & " Активная энергия на начало года: " & YearEnergy(0) & vbCrLf _
+                                     & " Реактивная энергия на начало года: " & YearEnergy(1) & vbCrLf _
+                                     & " Активная энергия на начало месяца: " & MonthEnergy(0) & vbCrLf _
+                                     & " Реактивная энергия на начало месяца: " & MonthEnergy(1) & vbCrLf _
+                                     & " Активная энергия на начало суток: " & DayEnergy(0) & vbCrLf _
+                                     & " Реактивная энергия на начало суток: " & DayEnergy(1) & vbCrLf _
+                                     & " Коэффициент трансформации напряжения: " & Ratio(0) & vbCrLf _
+                                     & " Коэффициент трансформации тока: " & Ratio(1) & vbCrLf _
                                      , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
-                        SavetoBase(sPort, sAddress, iSerialNumber, (iSummaryEnergy(0) * iRatio(0) * iRatio(1)) / 1000, (iSummaryEnergy(1) * iRatio(0) * iRatio(1)) / 1000, (iYearEnergy(0) * iRatio(0) * iRatio(1)) / 1000, (iYearEnergy(1) * iRatio(0) * iRatio(1)) / 1000,
-                                   (iMonthEnergy(0) * iRatio(0) * iRatio(1)) / 1000, (iMonthEnergy(1) * iRatio(0) * iRatio(1)) / 1000, (iDayEnergy(0) * iRatio(0) * iRatio(1)) / 1000, (iDayEnergy(1) * iRatio(0) * iRatio(1)) / 1000, iRatio(0), iRatio(1), 1)
+                        SavetoBase(ComPortName, Address, SerialNumber, (SummaryEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (SummaryEnergy(1) * Ratio(0) * Ratio(1)) / 1000, (YearEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (YearEnergy(1) * Ratio(0) * Ratio(1)) / 1000,
+                                   (MonthEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (MonthEnergy(1) * Ratio(0) * Ratio(1)) / 1000, (DayEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (DayEnergy(1) * Ratio(0) * Ratio(1)) / 1000, Ratio(0), Ratio(1), 1)
                         SerialPort.Close()
                     End If
                 Else
                     If Not ModbusPort.IsOpen Then
                         ' Открываем компорт
-                        ModbusPort.PortName = sPort
+                        ModbusPort.PortName = ComPortName
                         ModbusPort.ReadTimeout = 5000
-                        ModbusPort.BaudRate = iBaudRate
+                        ModbusPort.BaudRate = BaudRate
                         Try
                             ModbusPort.Open()
                             ModbusPort.DiscardInBuffer()
                             ModbusPort.DiscardOutBuffer()
                         Catch ex As Exception
-                            EventLog1.WriteEntry("Ошибка открытия порта " & sPort, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                            EventLog1.WriteEntry("Ошибка открытия порта " & ComPortName, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                             ModbusPort.Close()
                             Continue For
                         End Try
@@ -218,17 +223,17 @@ Public Class EnergyCollectorService
                             Dim SatecReactiveEnergy As UShort() = ModbusDataReader(master, Collector.Address, 293, 2)
                             Dim iReactiveEnergy = SatecReactiveEnergy(1) * 10000 + SatecReactiveEnergy(0)
                             Dim SatecSerial = ModbusDataReader(master, Collector.Address, 46080, 2)
-                            iSerialNumber = SatecSerial(1) * 10000 + SatecSerial(0)
+                            SerialNumber = SatecSerial(1) * 10000 + SatecSerial(0)
 
                             EventLog1.WriteEntry(Now.ToString _
-                                                               & " Компорт: " & sPort & vbCrLf _
-                                                               & " Адрес счетчика: " & sAddress & vbCrLf _
-                                                               & " Серийный номер: " & iSerialNumber & vbCrLf _
+                                                               & " Компорт: " & ComPortName & vbCrLf _
+                                                               & " Адрес счетчика: " & Address & vbCrLf _
+                                                               & " Серийный номер: " & SerialNumber & vbCrLf _
                                                                & " Активная энергия: " & iActiveEnergy & vbCrLf _
                                                                & " Реактивная энергия: " & iReactiveEnergy & vbCrLf _
                                                                  , EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
-                            SavetoBase(sPort, sAddress, iSerialNumber, iActiveEnergy, iReactiveEnergy, 0, 0, 0, 0, 0, 0, 1, 1, 2)
+                            SavetoBase(ComPortName, Address, SerialNumber, iActiveEnergy, iReactiveEnergy, 0, 0, 0, 0, 0, 0, 1, 1, 2)
 
                             ModbusPort.Close()
                         End If
@@ -245,147 +250,144 @@ Public Class EnergyCollectorService
             End Try
         Next
     End Sub
-    Protected Overrides Sub OnStop()
 
-        EventLog1.WriteEntry("Служба остановлена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-
-    End Sub
-    Function MercuryAuth(ByVal CollectorAddress As String, ByVal Admin As Boolean) As Boolean
+    Public Function MercuryAuth(ByVal CollectorAddress As String, ByVal Admin As Boolean) As Boolean
         ' Делаем логин в счетчик
-        Dim bCRC, bSendtoCom, bReceiveFromCom, bLogin As Byte()
+        Dim CRC, SendtoCom, ReceiveFromCom, Login As Byte()
         Dim DataLenght As Integer
-        Dim bAddress As Byte
+        Dim Address As Byte
 
-        bAddress = Byte.Parse(CollectorAddress)
+        Address = Byte.Parse(CollectorAddress)
         If Admin Then
             'Как админ
-            bLogin = {bAddress, 1, 2, 2, 2, 2, 2, 2, 2}
+            Login = {Address, 1, 2, 2, 2, 2, 2, 2, 2}
         Else
             ' Как юзер
-            bLogin = {bAddress, 1, 1, 1, 1, 1, 1, 1, 1}
+            Login = {Address, 1, 1, 1, 1, 1, 1, 1, 1}
         End If
         ' Считаем контрольную сумму запроса
-        bCRC = CRC16(bLogin)
+        CRC = CRC16(Login)
         ' Объединяем запрос и контрольную сумму
-        bSendtoCom = bLogin.Concat(bCRC).ToArray
-        DataLenght = bSendtoCom.Count
+        SendtoCom = Login.Concat(CRC).ToArray
+        DataLenght = SendtoCom.Count
         Try
             ' Отправляем запрос
-            SendSerialData(bSendtoCom, 0, DataLenght)
+            SendSerialData(SendtoCom, 0, DataLenght)
             ' Читаем данные
-            bReceiveFromCom = ReceiveSerialData(4)
+            ReceiveFromCom = ReceiveSerialData(4)
         Catch ex As Exception
-            EventLog1.WriteEntry("Неправильный логин или пароль " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Неправильный логин или пароль " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return False
         End Try
         Return True
 
     End Function
-    Function GetMercurySerialNumber(ByVal CollectorAddress As String) As Integer
+
+    Public Function GetMercurySerialNumber(ByVal CollectorAddress As String) As Integer
         ' Запрос серийного номера счетчика
-        Dim bAskSerialNumber, bReceiveFromComSerialNumber As Byte()
+        Dim AskSerialNumber, ReceiveFromComSerialNumber As Byte()
         Dim SerialNumber As Integer
-        Dim bAddress As Byte
-        bAddress = Byte.Parse(CollectorAddress)
-        bAskSerialNumber = {bAddress, 8, 0}
-        bReceiveFromComSerialNumber = SendCommandtoMercury(bAskSerialNumber, 10)
-        If bReceiveFromComSerialNumber.Length <> 0 Then
-            SerialNumber = bReceiveFromComSerialNumber(1) * 1000000 + bReceiveFromComSerialNumber(2) * 10000 + bReceiveFromComSerialNumber(3) * 100 + bReceiveFromComSerialNumber(4)
+        Dim Address As Byte
+        Address = Byte.Parse(CollectorAddress)
+        AskSerialNumber = {Address, 8, 0}
+        ReceiveFromComSerialNumber = SendCommandtoMercury(AskSerialNumber, 10)
+        If ReceiveFromComSerialNumber.Length <> 0 Then
+            SerialNumber = ReceiveFromComSerialNumber(1) * 1000000 + ReceiveFromComSerialNumber(2) * 10000 + ReceiveFromComSerialNumber(3) * 100 + ReceiveFromComSerialNumber(4)
         Else
-            EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             SerialNumber = 0
         End If
         If SerialNumber = 0 Then
-            EventLog1.WriteEntry("Серийный номер равен нулю у счетчика " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            EventLog1.WriteEntry("Серийный номер равен нулю у счетчика " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         End If
         Return SerialNumber
     End Function
-    Function GetMercuryRatio(ByVal CollectorAddress As String) As Integer()
+
+    Public Function GetMercuryRatio(ByVal CollectorAddress As String) As Integer()
         ' Запрос коэффициентов трансформации
-        Dim bAskRatio, bReceiveFromComRatio As Byte()
-        Dim bVoltageRatioRaw As Byte() = New Byte(1) {}
-        Dim bCurrentRatioRaw As Byte() = New Byte(1) {}
-        Dim iVoltageRatio As Integer
-        Dim iCurrentRatio As Integer
-        Dim bAddress As Byte
-        bAddress = Byte.Parse(CollectorAddress)
-        bAskRatio = {bAddress, 8, 2}
+        Dim AskRatio, ReceiveFromComRatio As Byte()
+        Dim VoltageRatioRaw As Byte() = New Byte(1) {}
+        Dim CurrentRatioRaw As Byte() = New Byte(1) {}
+        Dim VoltageRatio As Integer
+        Dim CurrentRatio As Integer
+        Dim Address As Byte
+        Address = Byte.Parse(CollectorAddress)
+        AskRatio = {Address, 8, 2}
         Dim AskLoop = 0
 
         Do
-            bReceiveFromComRatio = SendCommandtoMercury(bAskRatio, 7)
+            ReceiveFromComRatio = SendCommandtoMercury(AskRatio, 7)
             AskLoop += 1
 
-        Loop Until CheckMercuryAnswer(bReceiveFromComRatio, Byte.Parse(CollectorAddress)) Or AskLoop = 3
+        Loop Until CheckMercuryAnswer(ReceiveFromComRatio, Byte.Parse(CollectorAddress)) Or AskLoop = 3
 
 
-        If bReceiveFromComRatio.Length <> 0 Or CheckMercuryAnswer(bReceiveFromComRatio, bAddress) Then
-            bVoltageRatioRaw(0) = bReceiveFromComRatio(1)
-            bVoltageRatioRaw(1) = bReceiveFromComRatio(2)
-            bCurrentRatioRaw(0) = bReceiveFromComRatio(3)
-            bCurrentRatioRaw(1) = bReceiveFromComRatio(4)
+        If ReceiveFromComRatio.Length <> 0 Or CheckMercuryAnswer(ReceiveFromComRatio, Address) Then
+            VoltageRatioRaw(0) = ReceiveFromComRatio(1)
+            VoltageRatioRaw(1) = ReceiveFromComRatio(2)
+            CurrentRatioRaw(0) = ReceiveFromComRatio(3)
+            CurrentRatioRaw(1) = ReceiveFromComRatio(4)
             'Конвертируем из набора байтов в 16-ричное число
-            iVoltageRatio = BitConverter.ToInt16(bVoltageRatioRaw.Reverse.ToArray, 0)
-            iCurrentRatio = BitConverter.ToInt16(bCurrentRatioRaw.Reverse.ToArray, 0)
+            VoltageRatio = BitConverter.ToInt16(VoltageRatioRaw.Reverse.ToArray, 0)
+            CurrentRatio = BitConverter.ToInt16(CurrentRatioRaw.Reverse.ToArray, 0)
         Else
-            EventLog1.WriteEntry("Неправильный порт или адрес: " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-            iVoltageRatio = 0
-            iCurrentRatio = 0
+            EventLog1.WriteEntry("Неправильный порт или адрес: " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            VoltageRatio = 0
+            CurrentRatio = 0
         End If
-        Return {iVoltageRatio, iCurrentRatio}
+        Return {VoltageRatio, CurrentRatio}
 
     End Function
 
-    Function GetMercuryEnergy(ByVal CollectorAddress As String, ByVal bAskEnergy As Byte()) As Integer()
-        Dim bAsk, bReceiveFromComEnergy As Byte()
-        Dim bActiveEnergyRaw As Byte() = New Byte(3) {}
-        Dim bReactiveEnergyRaw As Byte() = New Byte(3) {}
-        Dim iActiveEnergy, iReactiveEnergy As UInteger
-        Dim bAddress As Byte() = New Byte(0) {}
+    Public Function GetMercuryEnergy(ByVal CollectorAddress As String, ByVal bAskEnergy As Byte()) As Integer()
+        Dim Ask, ReceiveFromComEnergy As Byte()
+        Dim ActiveEnergyRaw As Byte() = New Byte(3) {}
+        Dim ReactiveEnergyRaw As Byte() = New Byte(3) {}
+        Dim ActiveEnergy, ReactiveEnergy As UInteger
+        Dim Address As Byte() = New Byte(0) {}
 
-        bAddress(0) = Byte.Parse(CollectorAddress)
-        bAsk = bAddress.Concat(bAskEnergy).ToArray
+        Address(0) = Byte.Parse(CollectorAddress)
+        Ask = Address.Concat(bAskEnergy).ToArray
         Dim AskLoop = 0
         Do
-            bReceiveFromComEnergy = SendCommandtoMercury(bAsk, 19)
+            ReceiveFromComEnergy = SendCommandtoMercury(Ask, 19)
             AskLoop += 1
 
-        Loop Until CheckMercuryAnswer(bReceiveFromComEnergy, Byte.Parse(CollectorAddress)) Or AskLoop = 3
-        If CheckMercuryAnswer(bReceiveFromComEnergy, Byte.Parse(CollectorAddress)) Then
+        Loop Until CheckMercuryAnswer(ReceiveFromComEnergy, Byte.Parse(CollectorAddress)) Or AskLoop = 3
+        If CheckMercuryAnswer(ReceiveFromComEnergy, Byte.Parse(CollectorAddress)) Then
 
-            bActiveEnergyRaw(0) = bReceiveFromComEnergy(2)
-            bActiveEnergyRaw(1) = bReceiveFromComEnergy(1)
-            bActiveEnergyRaw(2) = bReceiveFromComEnergy(4)
-            bActiveEnergyRaw(3) = bReceiveFromComEnergy(3)
+            ActiveEnergyRaw(0) = ReceiveFromComEnergy(2)
+            ActiveEnergyRaw(1) = ReceiveFromComEnergy(1)
+            ActiveEnergyRaw(2) = ReceiveFromComEnergy(4)
+            ActiveEnergyRaw(3) = ReceiveFromComEnergy(3)
 
-            bReactiveEnergyRaw(0) = bReceiveFromComEnergy(10)
-            bReactiveEnergyRaw(1) = bReceiveFromComEnergy(9)
-            bReactiveEnergyRaw(2) = bReceiveFromComEnergy(12)
-            bReactiveEnergyRaw(3) = bReceiveFromComEnergy(11)
-            iActiveEnergy = BitConverter.ToUInt32(bActiveEnergyRaw.Reverse.ToArray, 0)
-            iReactiveEnergy = BitConverter.ToUInt32(bReactiveEnergyRaw.Reverse.ToArray, 0)
+            ReactiveEnergyRaw(0) = ReceiveFromComEnergy(10)
+            ReactiveEnergyRaw(1) = ReceiveFromComEnergy(9)
+            ReactiveEnergyRaw(2) = ReceiveFromComEnergy(12)
+            ReactiveEnergyRaw(3) = ReceiveFromComEnergy(11)
+            ActiveEnergy = BitConverter.ToUInt32(ActiveEnergyRaw.Reverse.ToArray, 0)
+            ReactiveEnergy = BitConverter.ToUInt32(ReactiveEnergyRaw.Reverse.ToArray, 0)
         Else
-            iActiveEnergy = 0
-            iReactiveEnergy = 0
+            ActiveEnergy = 0
+            ReactiveEnergy = 0
         End If
 
-        Return {iActiveEnergy, iReactiveEnergy}
+        Return {ActiveEnergy, ReactiveEnergy}
 
     End Function
 
-
-    Function GetDateTimeFromMercury(ByVal bAddress As Byte) As DateTime
+    Public Function GetDateTimeFromMercury(ByVal bAddress As Byte) As DateTime
         'Запрос даты и времени из счетчика
-        Dim bAskDatetime, bReceiveFromComDateTime As Byte()
+        Dim AskDatetime, ReceiveFromComDateTime As Byte()
         Dim DateTimeFromCollector As DateTime = "01-01-2000"
         Dim bCurrentDateTimeFromCollectorRaw As Byte() = New Byte(8) {}
 
-        bAskDatetime = {bAddress, 4, 0}
+        AskDatetime = {bAddress, 4, 0}
 
-        bReceiveFromComDateTime = SendCommandtoMercury(bAskDatetime, 11)
-        If bReceiveFromComDateTime.Length <> 0 Or CheckMercuryAnswer(bReceiveFromComDateTime, bAddress) Then
+        ReceiveFromComDateTime = SendCommandtoMercury(AskDatetime, 11)
+        If ReceiveFromComDateTime.Length <> 0 Or CheckMercuryAnswer(ReceiveFromComDateTime, bAddress) Then
             'секунды, минуты, часы, день недели, число, месяц, год, признак зима/лето
-            Array.Copy(bReceiveFromComDateTime, 1, bCurrentDateTimeFromCollectorRaw, 0, 8)
+            Array.Copy(ReceiveFromComDateTime, 1, bCurrentDateTimeFromCollectorRaw, 0, 8)
 
             DateTimeFromCollector = DateTimeFromCollector.AddYears(CInt(Hex(bCurrentDateTimeFromCollectorRaw(6)))) _
                                                          .AddMonths(CInt(Hex(bCurrentDateTimeFromCollectorRaw(5))) - 1) _
@@ -400,21 +402,23 @@ Public Class EnergyCollectorService
         End If
         Return DateTimeFromCollector
     End Function
-    Function SendCommandtoMercury(bMessage As Byte(), ReceiveDataLenght As Integer) As Byte()
 
-        Dim bCRC, bSendtoCom, bReceiveFromCom As Byte()
+    Public Function SendCommandtoMercury(Message As Byte(), ReceiveDataLenght As Integer) As Byte()
+
+        Dim CRC, SendtoCom, ReceiveFromCom As Byte()
         Dim DataLenght As Integer
-        Dim bAddress As Byte = bMessage(0)
+        Dim Address As Byte = Message(0)
 
-        bCRC = CRC16(bMessage)
-        bSendtoCom = bMessage.Concat(bCRC).ToArray()
-        DataLenght = bSendtoCom.Count
-        SendSerialData(bSendtoCom, 0, DataLenght)
-        bReceiveFromCom = ReceiveSerialData(ReceiveDataLenght)
-        Return bReceiveFromCom
+        CRC = CRC16(Message)
+        SendtoCom = Message.Concat(CRC).ToArray()
+        DataLenght = SendtoCom.Count
+        SendSerialData(SendtoCom, 0, DataLenght)
+        ReceiveFromCom = ReceiveSerialData(ReceiveDataLenght)
+        Return ReceiveFromCom
 
     End Function
-    Function CRC16(data As Byte()) As Byte()
+
+    Public Function CRC16(data As Byte()) As Byte()
         Dim crcfull As UInt16 = &HFFFF
         Dim crchigh As Byte, crclow As Byte
         Dim crclsb As Byte
@@ -436,7 +440,8 @@ Public Class EnergyCollectorService
         crclow = crcfull And &HFF
         Return New Byte(1) {crclow, crchigh}
     End Function
-    Sub SendSerialData(ByVal data As Byte(), ByVal offset As Integer, ByVal count As Integer)
+
+    Public Sub SendSerialData(ByVal data As Byte(), ByVal offset As Integer, ByVal count As Integer)
 
         Try
             SerialPort.Write(data, offset, count)
@@ -447,35 +452,35 @@ Public Class EnergyCollectorService
 
     End Sub
 
-    Function ReceiveSerialData(ByVal DataLenght As Integer) As Byte()
+    Public Function ReceiveSerialData(ByVal DataLenght As Integer) As Byte()
 
         ' Receive strings from a serial port.
-        Dim bReturnByte As Byte() = New Byte(DataLenght - 1) {}
+        Dim ReturnByte As Byte() = New Byte(DataLenght - 1) {}
 
         Try
-            SerialPort.Read(bReturnByte, 0, DataLenght)
+            SerialPort.Read(ReturnByte, 0, DataLenght)
         Catch ex As Exception
             EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return {}
         End Try
-        Return bReturnByte
+        Return ReturnByte
     End Function
 
-    Sub DoSyncTimeMercury(ByVal bAddress As Byte, ByVal Silent As Boolean)
+    Public Sub DoSyncTimeMercury(ByVal bAddress As Byte, ByVal Silent As Boolean)
         Dim DateTimeCollector As DateTime
-        Dim bSeconds, bMinutes, bHours As Byte
-        Dim bSetDatetime, bReceiveFromCom As Byte()
+        Dim Seconds, Minutes, Hours As Byte
+        Dim SetDatetime, ReceiveFromCom As Byte()
         DateTimeCollector = GetDateTimeFromMercury(bAddress)
         If Date.Compare(Now.AddMinutes(-4), DateTimeCollector) > 0 Or Date.Compare(Now.AddMinutes(+4), DateTimeCollector) < 0 Then
             EventLog1.WriteEntry("Корректировка счетчика " & SerialPort.PortName.ToString & " " & bAddress.ToString & " более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         Else
-            bSeconds = Convert.ToInt32(DateTimeCollector.Second.ToString, 16)
-            bMinutes = Convert.ToInt32(DateTimeCollector.Minute.ToString, 16)
-            bHours = Convert.ToInt32(DateTimeCollector.Hour.ToString, 16)
-            bSetDatetime = {bAddress, 3, &HD, bSeconds, bMinutes, bHours}
-            bReceiveFromCom = SendCommandtoMercury(bSetDatetime, 4)
+            Seconds = Convert.ToInt32(DateTimeCollector.Second.ToString, 16)
+            Minutes = Convert.ToInt32(DateTimeCollector.Minute.ToString, 16)
+            Hours = Convert.ToInt32(DateTimeCollector.Hour.ToString, 16)
+            SetDatetime = {bAddress, 3, &HD, Seconds, Minutes, Hours}
+            ReceiveFromCom = SendCommandtoMercury(SetDatetime, 4)
             If Not Silent Then
-                Select Case bReceiveFromCom(1)
+                Select Case ReceiveFromCom(1)
                     Case 0
                         EventLog1.WriteEntry("Счетчик " & SerialPort.PortName.ToString & " " & bAddress.ToString & " синхронизирован", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                     Case 4
@@ -487,7 +492,8 @@ Public Class EnergyCollectorService
             End If
         End If
     End Sub
-    Function ModbusDataReader(master As Modbus.Device.IModbusSerialMaster, SlaveAddress As String, StartRegister As String, PointsNumber As UShort) As UShort()
+
+    Public Function ModbusDataReader(master As Modbus.Device.IModbusSerialMaster, SlaveAddress As String, StartRegister As String, PointsNumber As UShort) As UShort()
 
         Dim holding_register As UShort()
         Dim slaveId As Byte = Byte.Parse(SlaveAddress)
@@ -503,7 +509,7 @@ Public Class EnergyCollectorService
         Return holding_register
     End Function
 
-    Sub ModbusDataWriter(master As Modbus.Device.IModbusSerialMaster, SlaveAddress As String, StartRegister As String, WriteData As UShort())
+    Public Sub ModbusDataWriter(master As Modbus.Device.IModbusSerialMaster, SlaveAddress As String, StartRegister As String, WriteData As UShort())
         Dim slaveId As Byte = Byte.Parse(SlaveAddress)
         Dim startAddress As UShort = UShort.Parse(StartRegister)
         Try
@@ -513,15 +519,16 @@ Public Class EnergyCollectorService
         End Try
     End Sub
 
-    Function CheckMercuryAnswer(ByVal bAnswer As Byte(), CollectorNumber As Byte) As Boolean
+    Public Function CheckMercuryAnswer(ByVal Answer As Byte(), CollectorNumber As Byte) As Boolean
         Dim CRC As Byte() = {0, 0}
-        Dim Data = bAnswer.Clone()
+        Dim Data = Answer.Clone()
         Array.Copy(Data, Data.Length - 2, CRC, 0, 2)
         Array.Resize(Data, Data.Length - 2)
         Dim CalcCRC As Byte() = CRC16(Data)
-        Return (CRC.SequenceEqual(CalcCRC) And bAnswer(0) = CollectorNumber)
+        Return (CRC.SequenceEqual(CalcCRC) And Answer(0) = CollectorNumber)
     End Function
-    Function SavetoBase(Port As String, Address As String, SerialNumber As Integer, ActiveEnergy As UInteger, ReactiveEnergy As UInteger, YearActiveEnergy As UInteger, YearReactiveEnergy As UInteger,
+
+    Public Function SavetoBase(Port As String, Address As String, SerialNumber As Integer, ActiveEnergy As UInteger, ReactiveEnergy As UInteger, YearActiveEnergy As UInteger, YearReactiveEnergy As UInteger,
                    MonthActiveEnergy As UInteger, MonthReactiveEnergy As UInteger, DayActiveEnergy As UInteger, DayReactiveEnergy As UInteger, VoltageRatio As Integer, CurrentRatio As Integer, CollectorType As Integer) As Boolean
         Dim dbConn As New OleDbConnection()
         ' Подключаемся к базе для записи данных
@@ -574,7 +581,7 @@ Public Class EnergyCollectorService
     End Function
 End Class
 
-Class Collector
+Friend Class Collector
     ' Класс для сохранения данных счетчика
     Public Property SerialNumber As Integer
     Public Property ComPortName As String
