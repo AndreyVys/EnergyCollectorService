@@ -23,7 +23,7 @@ Public Class EnergyCollectorService
 
     Public Sub OnTimer(sender As Object, args As Timers.ElapsedEventArgs)
         EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-        If GetDataIsProgress Then
+        If Not GetDataIsProgress Then
             GetData()
         Else
             EventLog1.WriteEntry(Now.ToString & " Предыдущий опрос не окончен", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
@@ -68,6 +68,7 @@ Public Class EnergyCollectorService
         Catch ex As Exception
             EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             dbConn.Close()
+            GetDataIsProgress = False
             Exit Sub
         End Try
 
@@ -146,6 +147,7 @@ Public Class EnergyCollectorService
         Catch exdb As Exception
             EventLog1.WriteEntry("Ошибка чтения БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             dbConn.Close()
+            GetDataIsProgress = False
             Exit Sub
         End Try
         dbConn.Close()
