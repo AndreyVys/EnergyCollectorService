@@ -11,11 +11,12 @@ Public Class EnergyCollectorService
     Protected Overrides Sub OnStart(ByVal args() As String)
         ' Добавьте здесь код запуска службы. Этот метод должен настроить все необходимое
         ' для успешной работы службы.
+        GetDataIsProgress = False
         EventLog1.WriteEntry("Служба запущена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         'Создаем таймер 
-
         'Запускаем Ontimer при срабатывании таймера 
         AddHandler timer.Elapsed, AddressOf OnTimer
+
         timer.Start()
         '        GetData()
     End Sub
@@ -26,6 +27,7 @@ Public Class EnergyCollectorService
             GetData()
         Else
             EventLog1.WriteEntry(Now.ToString & " Предыдущий опрос не окончен", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            'GetDataIsProgress = False
         End If
     End Sub
 
@@ -65,6 +67,8 @@ Public Class EnergyCollectorService
             dbConn.Open()
         Catch ex As Exception
             EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            dbConn.Close()
+            Exit Sub
         End Try
 
         Try
@@ -141,6 +145,8 @@ Public Class EnergyCollectorService
             reader.Close()
         Catch exdb As Exception
             EventLog1.WriteEntry("Ошибка чтения БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            dbConn.Close()
+            Exit Sub
         End Try
         dbConn.Close()
         ' Начинаем опрашивать счетчики
