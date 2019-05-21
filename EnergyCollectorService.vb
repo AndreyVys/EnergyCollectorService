@@ -12,6 +12,7 @@ Public Class EnergyCollectorService
         ' Добавьте здесь код запуска службы. Этот метод должен настроить все необходимое
         ' для успешной работы службы.
         GetDataIsProgress = False
+        If eventId > 60000 Then eventId = 0
         EventLog1.WriteEntry("Служба запущена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         'Создаем таймер 
         'Запускаем Ontimer при срабатывании таймера 
@@ -22,6 +23,7 @@ Public Class EnergyCollectorService
     End Sub
 
     Public Sub OnTimer(sender As Object, args As Timers.ElapsedEventArgs)
+        If eventId > 60000 Then eventId = 0
         EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         If Not GetDataIsProgress Then
             GetData()
