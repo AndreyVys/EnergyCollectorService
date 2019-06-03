@@ -3,9 +3,10 @@
 Public Class EnergyCollectorService
     Dim GetDataIsProgress As Boolean
     Private eventId As Integer = 0
+    Private ReadOnly debug As Boolean = True
     Private ReadOnly timer As Timers.Timer = New Timers.Timer With {
             .Enabled = True,
-            .Interval = 10 * 60000,
+            .Interval = 5 * 60000,
             .AutoReset = True
         }
     Protected Overrides Sub OnStart(ByVal args() As String)
@@ -13,7 +14,7 @@ Public Class EnergyCollectorService
         ' для успешной работы службы.
         GetDataIsProgress = False
         If eventId > 60000 Then eventId = 0
-        EventLog1.WriteEntry("Служба запущена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        If debug Then EventLog1.WriteEntry("Служба запущена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         'Создаем таймер 
         'Запускаем Ontimer при срабатывании таймера 
         AddHandler timer.Elapsed, AddressOf OnTimer
@@ -24,11 +25,11 @@ Public Class EnergyCollectorService
 
     Public Sub OnTimer(sender As Object, args As Timers.ElapsedEventArgs)
         If eventId > 60000 Then eventId = 0
-        EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        If debug Then EventLog1.WriteEntry(Now.ToString & " Запуск события по таймеру", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         If Not GetDataIsProgress Then
             GetData()
         Else
-            EventLog1.WriteEntry(Now.ToString & " Предыдущий опрос не окончен", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry(Now.ToString & " Предыдущий опрос не окончен", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             'GetDataIsProgress = False
         End If
     End Sub
@@ -37,7 +38,7 @@ Public Class EnergyCollectorService
         timer.Stop()
         timer.Close()
         timer.Dispose()
-        EventLog1.WriteEntry("Служба остановлена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        If debug Then EventLog1.WriteEntry("Служба остановлена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
 
     End Sub
@@ -68,7 +69,7 @@ Public Class EnergyCollectorService
             dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=energy; Persist Security Info=False; User Id=energy; Password=energy"
             dbConn.Open()
         Catch ex As Exception
-            EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             dbConn.Close()
             GetDataIsProgress = False
             Exit Sub
@@ -125,7 +126,7 @@ Public Class EnergyCollectorService
                     CollectorTypeFromDB = 0
                 End If
 
-                EventLog1.WriteEntry(Now.ToString _
+                If debug Then EventLog1.WriteEntry(Now.ToString _
                                      & " Добавлен счетчик " _
                                      & " Компорт: " & ComPortNameFromDB & vbCrLf _
                                      & " Скорость компорта: " & BaudRateFromDB & vbCrLf _
@@ -147,7 +148,7 @@ Public Class EnergyCollectorService
             ' закрываем ридер
             reader.Close()
         Catch exdb As Exception
-            EventLog1.WriteEntry("Ошибка чтения БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Ошибка чтения БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             dbConn.Close()
             GetDataIsProgress = False
             Exit Sub
@@ -160,7 +161,7 @@ Public Class EnergyCollectorService
                 Address = Collector.Address
                 CollectorType = Collector.Type
                 BaudRate = Collector.BaudRate
-                EventLog1.WriteEntry("Компорт: " & ComPortName & "   Адрес счетчика: " & Address & " Скорость порта: " & BaudRate & " Тип счетчика: " & CollectorType, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                If debug Then EventLog1.WriteEntry("Компорт: " & ComPortName & "   Адрес счетчика: " & Address & " Скорость порта: " & BaudRate & " Тип счетчика: " & CollectorType, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 If CollectorType = 1 Then
 
                     If Not SerialPort.IsOpen Then
@@ -173,7 +174,7 @@ Public Class EnergyCollectorService
                             SerialPort.DiscardInBuffer()
                             SerialPort.DiscardOutBuffer()
                         Catch ex As Exception
-                            EventLog1.WriteEntry("Ошибка открытия порта " & ComPortName, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                            If debug Then EventLog1.WriteEntry("Ошибка открытия порта " & ComPortName, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                             SerialPort.Close()
                             Continue For
                         End Try
@@ -192,7 +193,7 @@ Public Class EnergyCollectorService
                             DoSyncTimeMercury(Address, False)
                         End If
 
-                        EventLog1.WriteEntry(Now.ToString _
+                        If debug Then EventLog1.WriteEntry(Now.ToString _
                                      & " Компорт: " & ComPortName & vbCrLf _
                                      & " Адрес счетчика: " & Address & vbCrLf _
                                      & " Серийный номер: " & SerialNumber & vbCrLf _
@@ -212,7 +213,8 @@ Public Class EnergyCollectorService
                                    (MonthEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (MonthEnergy(1) * Ratio(0) * Ratio(1)) / 1000, (DayEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (DayEnergy(1) * Ratio(0) * Ratio(1)) / 1000, Ratio(0), Ratio(1), 1)
                         SerialPort.Close()
                     End If
-                Else
+                End If
+                If CollectorType = 2 Then
                     If Not ModbusPort.IsOpen Then
                         ' Открываем компорт
                         ModbusPort.PortName = ComPortName
@@ -223,7 +225,7 @@ Public Class EnergyCollectorService
                             ModbusPort.DiscardInBuffer()
                             ModbusPort.DiscardOutBuffer()
                         Catch ex As Exception
-                            EventLog1.WriteEntry("Ошибка открытия порта " & ComPortName, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                            If debug Then EventLog1.WriteEntry("Ошибка открытия порта " & ComPortName, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                             ModbusPort.Close()
                             Continue For
                         End Try
@@ -245,7 +247,7 @@ Public Class EnergyCollectorService
                             Dim SatecSerial = ModbusDataReader(master, Collector.Address, 46080, 2)
                             SerialNumber = SatecSerial(1) * 10000 + SatecSerial(0)
 
-                            EventLog1.WriteEntry(Now.ToString _
+                            If debug Then EventLog1.WriteEntry(Now.ToString _
                                                                & " Компорт: " & ComPortName & vbCrLf _
                                                                & " Адрес счетчика: " & Address & vbCrLf _
                                                                & " Серийный номер: " & SerialNumber & vbCrLf _
@@ -297,7 +299,7 @@ Public Class EnergyCollectorService
             ' Читаем данные
             ReceiveFromCom = ReceiveSerialData(4)
         Catch ex As Exception
-            EventLog1.WriteEntry("Неправильный логин или пароль " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Неправильный логин или пароль " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return False
         End Try
         Return True
@@ -315,11 +317,11 @@ Public Class EnergyCollectorService
         If ReceiveFromComSerialNumber.Length <> 0 Then
             SerialNumber = ReceiveFromComSerialNumber(1) * 1000000 + ReceiveFromComSerialNumber(2) * 10000 + ReceiveFromComSerialNumber(3) * 100 + ReceiveFromComSerialNumber(4)
         Else
-            EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             SerialNumber = 0
         End If
         If SerialNumber = 0 Then
-            EventLog1.WriteEntry("Серийный номер равен нулю у счетчика " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Серийный номер равен нулю у счетчика " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         End If
         Return SerialNumber
     End Function
@@ -352,7 +354,7 @@ Public Class EnergyCollectorService
             VoltageRatio = BitConverter.ToInt16(VoltageRatioRaw.Reverse.ToArray, 0)
             CurrentRatio = BitConverter.ToInt16(CurrentRatioRaw.Reverse.ToArray, 0)
         Else
-            EventLog1.WriteEntry("Неправильный порт или адрес: " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Неправильный порт или адрес: " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             VoltageRatio = 0
             CurrentRatio = 0
         End If
@@ -418,7 +420,7 @@ Public Class EnergyCollectorService
                                                          .AddSeconds(CInt(Hex(bCurrentDateTimeFromCollectorRaw(0))))
 
         Else
-            EventLog1.WriteEntry("Не удалось прочитать время " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Не удалось прочитать время " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
 
         End If
         Return DateTimeFromCollector
@@ -467,7 +469,7 @@ Public Class EnergyCollectorService
         Try
             SerialPort.Write(data, offset, count)
         Catch ex As Exception
-            EventLog1.WriteEntry("Ошибка отправки данных в порт ", EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Ошибка отправки данных в порт ", EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return
         End Try
 
@@ -493,7 +495,7 @@ Public Class EnergyCollectorService
         Dim SetDatetime, ReceiveFromCom As Byte()
         DateTimeCollector = GetDateTimeFromMercury(bAddress)
         If Date.Compare(Now.AddMinutes(-4), DateTimeCollector) > 0 Or Date.Compare(Now.AddMinutes(+4), DateTimeCollector) < 0 Then
-            EventLog1.WriteEntry("Корректировка счетчика " & SerialPort.PortName.ToString & " " & bAddress.ToString & " более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Корректировка счетчика " & SerialPort.PortName.ToString & " " & bAddress.ToString & " более 4 мин. невозможна. Установите время с помощью конфигуратора", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
         Else
             Seconds = Convert.ToInt32(DateTimeCollector.Second.ToString, 16)
             Minutes = Convert.ToInt32(DateTimeCollector.Minute.ToString, 16)
@@ -503,12 +505,12 @@ Public Class EnergyCollectorService
             If Not Silent Then
                 Select Case ReceiveFromCom(1)
                     Case 0
-                        EventLog1.WriteEntry("Счетчик " & SerialPort.PortName.ToString & " " & bAddress.ToString & " синхронизирован", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        If debug Then EventLog1.WriteEntry("Счетчик " & SerialPort.PortName.ToString & " " & bAddress.ToString & " синхронизирован", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                     Case 4
-                        EventLog1.WriteEntry("Счетчик " & SerialPort.PortName.ToString & " " & bAddress.ToString & " уже был синхронизирован в течение этих суток", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        If debug Then EventLog1.WriteEntry("Счетчик " & SerialPort.PortName.ToString & " " & bAddress.ToString & " уже был синхронизирован в течение этих суток", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                         Exit Select
                     Case Is <> 0
-                        EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике " & SerialPort.PortName.ToString & " " & bAddress.ToString, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        If debug Then EventLog1.WriteEntry("Ошибка синхронизации времени в счетчике " & SerialPort.PortName.ToString & " " & bAddress.ToString, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 End Select
             End If
         End If
@@ -555,7 +557,7 @@ Public Class EnergyCollectorService
         ' Подключаемся к базе для записи данных
         If ((ActiveEnergy = 0 Or ReactiveEnergy = 0 Or YearActiveEnergy = 0 Or YearReactiveEnergy = 0 Or MonthActiveEnergy = 0 Or MonthReactiveEnergy = 0 Or DayActiveEnergy = 0 _
             Or DayReactiveEnergy = 0 Or VoltageRatio = 0 Or CurrentRatio = 0) And CollectorType = 1) Or ((ActiveEnergy = 0 Or ReactiveEnergy = 0) And CollectorType = 2) Then
-            EventLog1.WriteEntry("Ошибка получения данных " & " Активная энергия: " & ActiveEnergy & " Реактивная энергия: " & ReactiveEnergy & " Активная энергия за год: " _
+            If debug Then EventLog1.WriteEntry("Ошибка получения данных " & " Активная энергия: " & ActiveEnergy & " Реактивная энергия: " & ReactiveEnergy & " Активная энергия за год: " _
                                  & YearActiveEnergy & " Реактивная энергия за год: " & YearReactiveEnergy & " Активная энергия за месяц: " & MonthActiveEnergy & " Реактивная энергия за месяц: " _
                                  & MonthReactiveEnergy & " Активная энергия за день: " & DayActiveEnergy & " Реактивная энергия за день: " & DayReactiveEnergy _
                                  & " Коэффициент трансформации напряжения: " & VoltageRatio & " Коэффициент трансформации тока: " & CurrentRatio _
@@ -566,7 +568,7 @@ Public Class EnergyCollectorService
             dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=Energy; Persist Security Info=False; User Id=energy; Password=energy"
             dbConn.Open()
         Catch ex As Exception
-            EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return False
         End Try
 
@@ -592,7 +594,7 @@ Public Class EnergyCollectorService
             dbConn.Close()
             Return True
         Catch exdb As Exception
-            EventLog1.WriteEntry("Ошибка записи в БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Ошибка записи в БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             dbConn.Close()
             Return False
         End Try
