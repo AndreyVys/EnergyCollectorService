@@ -15,6 +15,7 @@ Public Class EnergyCollectorService
         GetDataIsProgress = False
         If eventId > 60000 Then eventId = 0
         If debug Then EventLog1.WriteEntry("Служба запущена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        SaveAlarmToBase("Служба запущена")
         'Создаем таймер 
         'Запускаем Ontimer при срабатывании таймера 
         AddHandler timer.Elapsed, AddressOf OnTimer
@@ -30,6 +31,7 @@ Public Class EnergyCollectorService
             GetData()
         Else
             If debug Then EventLog1.WriteEntry(Now.ToString & " Предыдущий опрос не окончен", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Предыдущий опрос не окончен")
             'GetDataIsProgress = False
         End If
     End Sub
@@ -39,6 +41,7 @@ Public Class EnergyCollectorService
         timer.Close()
         timer.Dispose()
         If debug Then EventLog1.WriteEntry("Служба остановлена", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        SaveAlarmToBase("Служба остановлена")
 
 
     End Sub
@@ -66,7 +69,7 @@ Public Class EnergyCollectorService
 
         Try
             ' Подключаемся к базе
-            dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=energy; Persist Security Info=False; User Id=energy; Password=energy"
+            dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=localhost\SQLEXPRESS; Initial Catalog=energy; Persist Security Info=False; User Id=energy; Password=energy"
             dbConn.Open()
         Catch ex As Exception
             If debug Then EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
@@ -149,6 +152,7 @@ Public Class EnergyCollectorService
             reader.Close()
         Catch exdb As Exception
             If debug Then EventLog1.WriteEntry("Ошибка чтения БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Ошибка чтения БД: " + exdb.Message)
             dbConn.Close()
             GetDataIsProgress = False
             Exit Sub
@@ -175,6 +179,7 @@ Public Class EnergyCollectorService
                             SerialPort.DiscardOutBuffer()
                         Catch ex As Exception
                             If debug Then EventLog1.WriteEntry("Ошибка открытия порта " & ComPortName, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                            SaveAlarmToBase("Ошибка открытия порта " & ComPortName & " Счетчик №" & Collector.SerialNumber)
                             SerialPort.Close()
                             Continue For
                         End Try
@@ -226,6 +231,7 @@ Public Class EnergyCollectorService
                             ModbusPort.DiscardOutBuffer()
                         Catch ex As Exception
                             If debug Then EventLog1.WriteEntry("Ошибка открытия порта " & ComPortName, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                            SaveAlarmToBase("Ошибка открытия порта " & ComPortName & " Счетчик №" & Collector.SerialNumber)
                             ModbusPort.Close()
                             Continue For
                         End Try
@@ -260,20 +266,48 @@ Public Class EnergyCollectorService
                             ModbusPort.Close()
                         End If
                     Catch Ex As Exception
-                        EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        If debug Then EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        SaveAlarmToBase("Компорт " & ComPortName & " Адрес " & Address & "Серийный номер " & SerialNumber & Ex.Message)
                         ModbusPort.Close()
                         Continue For
                     End Try
                 End If
             Catch Ex As Exception
-                EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                If debug Then EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                SaveAlarmToBase("Серийный номер " & SerialNumber & Ex.Message)
                 ModbusPort.Close()
                 Continue For
             End Try
         Next
         GetDataIsProgress = False
     End Sub
+    Sub SaveAlarmToBase(AlarmString As String)
+        Dim dbConn As New OleDbConnection()
 
+        Try
+            dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=localhost\SQLEXPRESS; Initial Catalog=Energy; Persist Security Info=False; User Id=energy; Password=energy"
+            dbConn.Open()
+        Catch ex As Exception
+            If debug Then EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            Exit Sub
+        End Try
+
+        Try
+            ' Делаем запрос
+            Dim dbCommand As OleDbCommand = dbConn.CreateCommand()
+            dbCommand.CommandText = "insert into Alarm ([datetime], [AlarmString]) VALUES (getdate(), ?)"
+            dbCommand.Parameters.Add("AlarmString", OleDbType.[VarChar]).Value = AlarmString
+            dbCommand.ExecuteNonQuery()
+            dbConn.Close()
+            Exit Sub
+        Catch exdb As Exception
+            If debug Then EventLog1.WriteEntry("Ошибка записи ошибки в БД: " + exdb.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            dbConn.Close()
+            Exit Sub
+        End Try
+        ' Закрываем соединение с базой
+        dbConn.Close()
+    End Sub
     Public Function MercuryAuth(ByVal CollectorAddress As String, ByVal Admin As Boolean) As Boolean
         ' Делаем логин в счетчик
         Dim CRC, SendtoCom, ReceiveFromCom, Login As Byte()
@@ -300,6 +334,7 @@ Public Class EnergyCollectorService
             ReceiveFromCom = ReceiveSerialData(4)
         Catch ex As Exception
             If debug Then EventLog1.WriteEntry("Неправильный логин или пароль " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Неправильный логин или пароль " & " Адрес: " & Address)
             Return False
         End Try
         Return True
@@ -318,10 +353,12 @@ Public Class EnergyCollectorService
             SerialNumber = ReceiveFromComSerialNumber(1) * 1000000 + ReceiveFromComSerialNumber(2) * 10000 + ReceiveFromComSerialNumber(3) * 100 + ReceiveFromComSerialNumber(4)
         Else
             If debug Then EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Неправильный порт или адрес " & " Адрес: " & Address)
             SerialNumber = 0
         End If
         If SerialNumber = 0 Then
             If debug Then EventLog1.WriteEntry("Серийный номер равен нулю у счетчика " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Серийный номер равен нулю у счетчика " & Address)
         End If
         Return SerialNumber
     End Function
@@ -355,6 +392,7 @@ Public Class EnergyCollectorService
             CurrentRatio = BitConverter.ToInt16(CurrentRatioRaw.Reverse.ToArray, 0)
         Else
             If debug Then EventLog1.WriteEntry("Неправильный порт или адрес: " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Неправильный порт или адрес: " & " Адрес: " & Address)
             VoltageRatio = 0
             CurrentRatio = 0
         End If
@@ -421,7 +459,7 @@ Public Class EnergyCollectorService
 
         Else
             If debug Then EventLog1.WriteEntry("Не удалось прочитать время " & " Адрес: " & bAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-
+            SaveAlarmToBase("Не удалось прочитать время " & " Адрес: " & bAddress)
         End If
         Return DateTimeFromCollector
     End Function
@@ -470,6 +508,7 @@ Public Class EnergyCollectorService
             SerialPort.Write(data, offset, count)
         Catch ex As Exception
             If debug Then EventLog1.WriteEntry("Ошибка отправки данных в порт ", EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Ошибка отправки данных в порт " & ex.Message)
             Return
         End Try
 
@@ -483,7 +522,8 @@ Public Class EnergyCollectorService
         Try
             SerialPort.Read(ReturnByte, 0, DataLenght)
         Catch ex As Exception
-            EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Ошибка получения данных из компорта " & ex.Message.ToString)
             Return {}
         End Try
         Return ReturnByte
@@ -527,6 +567,8 @@ Public Class EnergyCollectorService
         Catch ex As Exception
             holding_register = {}
             MsgBox(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
+            If debug Then EventLog1.WriteEntry(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
         End Try
 
         Return holding_register
@@ -538,7 +580,8 @@ Public Class EnergyCollectorService
         Try
             master.WriteMultipleRegisters(slaveId, startAddress, WriteData)
         Catch ex As Exception
-            MsgBox(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
+            If debug Then EventLog1.WriteEntry(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
         End Try
     End Sub
 
@@ -565,7 +608,7 @@ Public Class EnergyCollectorService
             Return False
         End If
         Try
-            dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=192.168.10.32\SQLEXPRESS; Initial Catalog=Energy; Persist Security Info=False; User Id=energy; Password=energy"
+            dbConn.ConnectionString = "Provider=SQLOLEDB; Data Source=localhost\SQLEXPRESS; Initial Catalog=Energy; Persist Security Info=False; User Id=energy; Password=energy"
             dbConn.Open()
         Catch ex As Exception
             If debug Then EventLog1.WriteEntry("Ошибка соединения с базой данных: " + ex.Message, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
