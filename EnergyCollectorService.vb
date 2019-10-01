@@ -598,8 +598,7 @@ Public Class EnergyCollectorService
                    MonthActiveEnergy As UInteger, MonthReactiveEnergy As UInteger, DayActiveEnergy As UInteger, DayReactiveEnergy As UInteger, VoltageRatio As Integer, CurrentRatio As Integer, CollectorType As Integer) As Boolean
         Dim dbConn As New OleDbConnection()
         ' Подключаемся к базе для записи данных
-        If ((ActiveEnergy = 0 Or ReactiveEnergy = 0 Or YearActiveEnergy = 0 Or YearReactiveEnergy = 0 Or MonthActiveEnergy = 0 Or MonthReactiveEnergy = 0 Or DayActiveEnergy = 0 _
-            Or DayReactiveEnergy = 0 Or VoltageRatio = 0 Or CurrentRatio = 0) And CollectorType = 1) Or ((ActiveEnergy = 0 Or ReactiveEnergy = 0) And CollectorType = 2) Then
+        If ((ActiveEnergy = 0 Or ReactiveEnergy = 0) And CollectorType = 1) Or ((ActiveEnergy = 0 Or ReactiveEnergy = 0) And CollectorType = 2) Then
             If debug Then EventLog1.WriteEntry("Ошибка получения данных " & " Активная энергия: " & ActiveEnergy & " Реактивная энергия: " & ReactiveEnergy & " Активная энергия за год: " _
                                  & YearActiveEnergy & " Реактивная энергия за год: " & YearReactiveEnergy & " Активная энергия за месяц: " & MonthActiveEnergy & " Реактивная энергия за месяц: " _
                                  & MonthReactiveEnergy & " Активная энергия за день: " & DayActiveEnergy & " Реактивная энергия за день: " & DayReactiveEnergy _
