@@ -189,10 +189,10 @@ Public Class EnergyCollectorService
                     If AnswerisOk = True Then
                         SerialNumber = GetMercurySerialNumber(Address)
                         Dim Ratio As Integer() = GetMercuryRatio(Address)
-                        Dim SummaryEnergy As Integer() = GetMercuryEnergy(Address, AskSummaryEnergy)
-                        Dim YearEnergy As Integer() = GetMercuryEnergy(Address, AskYearEnergy)
-                        Dim MonthEnergy As Integer() = GetMercuryEnergy(Address, AskMonthEnergy)
-                        Dim DayEnergy As Integer() = GetMercuryEnergy(Address, AskDayEnergy)
+                        Dim SummaryEnergy As ULong() = GetMercuryEnergy(Address, AskSummaryEnergy)
+                        Dim YearEnergy As ULong() = GetMercuryEnergy(Address, AskYearEnergy)
+                        Dim MonthEnergy As ULong() = GetMercuryEnergy(Address, AskMonthEnergy)
+                        Dim DayEnergy As ULong() = GetMercuryEnergy(Address, AskDayEnergy)
                         'Синхронизация времени раз в сутки в 0 часов и с 0 до 9 минут
                         If Now.Hour = 0 And Now.Minute >= 0 And Now.Minute < 10 Then
                             DoSyncTimeMercury(Address, False)
@@ -400,11 +400,11 @@ Public Class EnergyCollectorService
 
     End Function
 
-    Public Function GetMercuryEnergy(ByVal CollectorAddress As String, ByVal bAskEnergy As Byte()) As Integer()
+    Public Function GetMercuryEnergy(ByVal CollectorAddress As String, ByVal bAskEnergy As Byte()) As ULong()
         Dim Ask, ReceiveFromComEnergy As Byte()
         Dim ActiveEnergyRaw As Byte() = New Byte(3) {}
         Dim ReactiveEnergyRaw As Byte() = New Byte(3) {}
-        Dim ActiveEnergy, ReactiveEnergy As UInteger
+        Dim ActiveEnergy, ReactiveEnergy As ULong
         Dim Address As Byte() = New Byte(0) {}
 
         Address(0) = Byte.Parse(CollectorAddress)
@@ -426,8 +426,8 @@ Public Class EnergyCollectorService
             ReactiveEnergyRaw(1) = ReceiveFromComEnergy(9)
             ReactiveEnergyRaw(2) = ReceiveFromComEnergy(12)
             ReactiveEnergyRaw(3) = ReceiveFromComEnergy(11)
-            ActiveEnergy = BitConverter.ToUInt32(ActiveEnergyRaw.Reverse.ToArray, 0)
-            ReactiveEnergy = BitConverter.ToUInt32(ReactiveEnergyRaw.Reverse.ToArray, 0)
+            ActiveEnergy = BitConverter.ToUInt64(ActiveEnergyRaw.Reverse.ToArray, 0)
+            ReactiveEnergy = BitConverter.ToUInt64(ReactiveEnergyRaw.Reverse.ToArray, 0)
         Else
             ActiveEnergy = 0
             ReactiveEnergy = 0
@@ -594,8 +594,8 @@ Public Class EnergyCollectorService
         Return (CRC.SequenceEqual(CalcCRC) And Answer(0) = CollectorNumber)
     End Function
 
-    Public Function SavetoBase(Port As String, Address As String, SerialNumber As Integer, ActiveEnergy As UInteger, ReactiveEnergy As UInteger, YearActiveEnergy As UInteger, YearReactiveEnergy As UInteger,
-                   MonthActiveEnergy As UInteger, MonthReactiveEnergy As UInteger, DayActiveEnergy As UInteger, DayReactiveEnergy As UInteger, VoltageRatio As Integer, CurrentRatio As Integer, CollectorType As Integer) As Boolean
+    Public Function SavetoBase(Port As String, Address As String, SerialNumber As Integer, ActiveEnergy As ULong, ReactiveEnergy As ULong, YearActiveEnergy As ULong, YearReactiveEnergy As ULong,
+                   MonthActiveEnergy As ULong, MonthReactiveEnergy As ULong, DayActiveEnergy As UInteger, DayReactiveEnergy As UInteger, VoltageRatio As Integer, CurrentRatio As Integer, CollectorType As Integer) As Boolean
         Dim dbConn As New OleDbConnection()
         ' Подключаемся к базе для записи данных
         If ((ActiveEnergy = 0 Or ReactiveEnergy = 0) And CollectorType = 1) Or ((ActiveEnergy = 0 Or ReactiveEnergy = 0) And CollectorType = 2) Then
@@ -621,12 +621,12 @@ Public Class EnergyCollectorService
             dbCommand.Parameters.Add("Port", OleDbType.[VarChar]).Value = Port
             dbCommand.Parameters.Add("Address", OleDbType.[VarChar]).Value = Address
             dbCommand.Parameters.Add("SerialNumber", OleDbType.[Integer]).Value = SerialNumber
-            dbCommand.Parameters.Add("SummaryActiveEnergy", OleDbType.UnsignedInt).Value = ActiveEnergy
-            dbCommand.Parameters.Add("SummaryReactiveEnergy", OleDbType.UnsignedInt).Value = ReactiveEnergy
-            dbCommand.Parameters.Add("YearActiveEnergy", OleDbType.UnsignedInt).Value = YearActiveEnergy
-            dbCommand.Parameters.Add("YearReactiveEnergy", OleDbType.UnsignedInt).Value = YearReactiveEnergy
-            dbCommand.Parameters.Add("MonthActiveEnergy", OleDbType.UnsignedInt).Value = MonthActiveEnergy
-            dbCommand.Parameters.Add("MonthReactiveEnergy", OleDbType.UnsignedInt).Value = MonthReactiveEnergy
+            dbCommand.Parameters.Add("SummaryActiveEnergy", OleDbType.UnsignedBigInt).Value = ActiveEnergy
+            dbCommand.Parameters.Add("SummaryReactiveEnergy", OleDbType.UnsignedBigInt).Value = ReactiveEnergy
+            dbCommand.Parameters.Add("YearActiveEnergy", OleDbType.UnsignedBigInt).Value = YearActiveEnergy
+            dbCommand.Parameters.Add("YearReactiveEnergy", OleDbType.UnsignedBigInt).Value = YearReactiveEnergy
+            dbCommand.Parameters.Add("MonthActiveEnergy", OleDbType.UnsignedBigInt).Value = MonthActiveEnergy
+            dbCommand.Parameters.Add("MonthReactiveEnergy", OleDbType.UnsignedBigInt).Value = MonthReactiveEnergy
             dbCommand.Parameters.Add("DayActiveEnergy", OleDbType.UnsignedInt).Value = DayActiveEnergy
             dbCommand.Parameters.Add("DayReactiveEnergy", OleDbType.UnsignedInt).Value = DayReactiveEnergy
             dbCommand.Parameters.Add("VoltageRatio", OleDbType.Integer).Value = VoltageRatio
