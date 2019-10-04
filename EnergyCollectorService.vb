@@ -426,8 +426,8 @@ Public Class EnergyCollectorService
             ReactiveEnergyRaw(1) = ReceiveFromComEnergy(9)
             ReactiveEnergyRaw(2) = ReceiveFromComEnergy(12)
             ReactiveEnergyRaw(3) = ReceiveFromComEnergy(11)
-            ActiveEnergy = BitConverter.ToUInt64(ActiveEnergyRaw.Reverse.ToArray, 0)
-            ReactiveEnergy = BitConverter.ToUInt64(ReactiveEnergyRaw.Reverse.ToArray, 0)
+            ActiveEnergy = BitConverter.ToUInt32(ActiveEnergyRaw.Reverse.ToArray, 0)
+            ReactiveEnergy = BitConverter.ToUInt32(ReactiveEnergyRaw.Reverse.ToArray, 0)
         Else
             ActiveEnergy = 0
             ReactiveEnergy = 0
