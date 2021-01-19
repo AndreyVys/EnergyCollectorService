@@ -31,7 +31,6 @@ Public Class EnergyCollectorService
             GetData()
         Else
             If debug Then EventLog1.WriteEntry(Now.ToString & " Предыдущий опрос не окончен", EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-            SaveAlarmToBase("Предыдущий опрос не окончен")
             'GetDataIsProgress = False
         End If
     End Sub
@@ -165,7 +164,7 @@ Public Class EnergyCollectorService
                 Address = Collector.Address
                 CollectorType = Collector.Type
                 BaudRate = Collector.BaudRate
-                If debug Then EventLog1.WriteEntry("Компорт: " & ComPortName & "   Адрес счетчика: " & Address & " Скорость порта: " & BaudRate & " Тип счетчика: " & CollectorType, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                If debug Then EventLog1.WriteEntry("Опрос счетчика - Компорт: " & ComPortName & "   Адрес счетчика: " & Address & " Скорость порта: " & BaudRate & " Тип счетчика: " & CollectorType, EventLogEntryType.Information, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 If CollectorType = 1 Then
 
                     If Not SerialPort.IsOpen Then
@@ -186,7 +185,7 @@ Public Class EnergyCollectorService
                     End If
 
                     AnswerisOk = MercuryAuth(Address, False)
-                    If AnswerisOk = True Then
+                    If AnswerisOk Then
                         SerialNumber = GetMercurySerialNumber(Address)
                         Dim Ratio As Integer() = GetMercuryRatio(Address)
                         Dim SummaryEnergy As ULong() = GetMercuryEnergy(Address, AskSummaryEnergy)
@@ -199,6 +198,7 @@ Public Class EnergyCollectorService
                         End If
 
                         If debug Then EventLog1.WriteEntry(Now.ToString _
+                                     & " Получены данные: " & vbCrLf _
                                      & " Компорт: " & ComPortName & vbCrLf _
                                      & " Адрес счетчика: " & Address & vbCrLf _
                                      & " Серийный номер: " & SerialNumber & vbCrLf _
@@ -245,7 +245,7 @@ Public Class EnergyCollectorService
                             Dim DateTimeToSatec As UShort() = {Now.Second, Now.Minute, Now.Hour, Now.Day, Now.Month, Now.Year - 2000}
                             ModbusDataWriter(master, Collector.Address, 4352, DateTimeToSatec)
                         End If
-                        Dim SatecActiveEnergy As UShort() = ModbusDataReader(master, Collector.Address, 289, 2)
+                        Dim SatecActiveEnergy As UShort() = ModbusDataReader(master, Address, 289, 2)
                         If SatecActiveEnergy.Length <> 0 Then
                             Dim iActiveEnergy = SatecActiveEnergy(1) * 10000 + SatecActiveEnergy(0)
                             Dim SatecReactiveEnergy As UShort() = ModbusDataReader(master, Collector.Address, 293, 2)
@@ -266,8 +266,8 @@ Public Class EnergyCollectorService
                             ModbusPort.Close()
                         End If
                     Catch Ex As Exception
-                        If debug Then EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-                        SaveAlarmToBase("Компорт " & ComPortName & " Адрес " & Address & "Серийный номер " & SerialNumber & Ex.Message)
+                        If debug Then EventLog1.WriteEntry("Компорт " & ComPortName & " Адрес " & Address & "Серийный номер " & SerialNumber & vbCrLf & Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        SaveAlarmToBase("Компорт " & ComPortName & " Адрес " & Address & "Серийный номер " & SerialNumber & vbCrLf & Ex.Message)
                         ModbusPort.Close()
                         Continue For
                     End Try
@@ -334,7 +334,6 @@ Public Class EnergyCollectorService
             ReceiveFromCom = ReceiveSerialData(4)
         Catch ex As Exception
             If debug Then EventLog1.WriteEntry("Неправильный логин или пароль " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-            SaveAlarmToBase("Неправильный логин или пароль " & " Адрес: " & Address)
             Return False
         End Try
         Return True
@@ -352,8 +351,8 @@ Public Class EnergyCollectorService
         If ReceiveFromComSerialNumber.Length <> 0 Then
             SerialNumber = ReceiveFromComSerialNumber(1) * 1000000 + ReceiveFromComSerialNumber(2) * 10000 + ReceiveFromComSerialNumber(3) * 100 + ReceiveFromComSerialNumber(4)
         Else
-            If debug Then EventLog1.WriteEntry("Неправильный порт или адрес " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-            SaveAlarmToBase("Неправильный порт или адрес " & " Адрес: " & Address)
+            If debug Then EventLog1.WriteEntry("Ошибка запроса серийного номера счетчика. Неправильный порт или адрес " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Ошибка запроса серийного номера счетчика. Неправильный порт или адрес " & " Адрес: " & Address)
             SerialNumber = 0
         End If
         If SerialNumber = 0 Then
@@ -391,8 +390,8 @@ Public Class EnergyCollectorService
             VoltageRatio = BitConverter.ToInt16(VoltageRatioRaw.Reverse.ToArray, 0)
             CurrentRatio = BitConverter.ToInt16(CurrentRatioRaw.Reverse.ToArray, 0)
         Else
-            If debug Then EventLog1.WriteEntry("Неправильный порт или адрес: " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-            SaveAlarmToBase("Неправильный порт или адрес: " & " Адрес: " & Address)
+            If debug Then EventLog1.WriteEntry("Ошибка при запросе коэффициентов трансформации. Неправильный порт или адрес: " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase("Ошибка при запросе коэффициентов трансформации. Неправильный порт или адрес: " & " Адрес: " & Address)
             VoltageRatio = 0
             CurrentRatio = 0
         End If
@@ -522,7 +521,7 @@ Public Class EnergyCollectorService
         Try
             SerialPort.Read(ReturnByte, 0, DataLenght)
         Catch ex As Exception
-            If debug Then EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             SaveAlarmToBase("Ошибка получения данных из компорта " & ex.Message.ToString)
             Return {}
         End Try
@@ -566,9 +565,8 @@ Public Class EnergyCollectorService
             holding_register = master.ReadHoldingRegisters(slaveId, startAddress, PointsNumber)
         Catch ex As Exception
             holding_register = {}
-            MsgBox(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
-            If debug Then EventLog1.WriteEntry(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-            SaveAlarmToBase(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
+            If debug Then EventLog1.WriteEntry(ex.Message & "Ошибка чтения данных по Modbus. Неправильный порт или адрес " & " Адрес: " & SlaveAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase(ex.Message & "Ошибка чтения данных по Modbus. Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
         End Try
 
         Return holding_register
@@ -580,8 +578,8 @@ Public Class EnergyCollectorService
         Try
             master.WriteMultipleRegisters(slaveId, startAddress, WriteData)
         Catch ex As Exception
-            If debug Then EventLog1.WriteEntry(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-            SaveAlarmToBase(ex.Message & " Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
+            If debug Then EventLog1.WriteEntry(ex.Message & "Ошибка записи данных по Modbus. Неправильный порт или адрес " & " Адрес: " & SlaveAddress, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            SaveAlarmToBase(ex.Message & "Ошибка записи данных по Modbus. Неправильный порт или адрес " & " Адрес: " & SlaveAddress)
         End Try
     End Sub
 

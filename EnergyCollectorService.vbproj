@@ -66,10 +66,10 @@
     <ApplicationManifest>My Project\app.manifest</ApplicationManifest>
   </PropertyGroup>
   <PropertyGroup>
-    <ManifestCertificateThumbprint>F42D71FF9F8B90C2BF3793C1F877284E270CA562</ManifestCertificateThumbprint>
+    <ManifestCertificateThumbprint>9378D52A65197D7F982949FCC867B89B8DF23D60</ManifestCertificateThumbprint>
   </PropertyGroup>
   <PropertyGroup>
-    <ManifestKeyFile>EnergyCollectorService_TemporaryKey.pfx</ManifestKeyFile>
+    <ManifestKeyFile>EnergyCollectorService_1_TemporaryKey.pfx</ManifestKeyFile>
   </PropertyGroup>
   <PropertyGroup>
     <GenerateManifests>true</GenerateManifests>
@@ -138,6 +138,7 @@
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
+    <None Include="EnergyCollectorService_1_TemporaryKey.pfx" />
     <None Include="EnergyCollectorService_TemporaryKey.pfx" />
     <None Include="My Project\app.manifest" />
     <None Include="My Project\Application.myapp">
