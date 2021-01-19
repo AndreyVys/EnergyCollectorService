@@ -218,6 +218,9 @@ Public Class EnergyCollectorService
                         SavetoBase(ComPortName, Address, SerialNumber, (SummaryEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (SummaryEnergy(1) * Ratio(0) * Ratio(1)) / 1000, (YearEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (YearEnergy(1) * Ratio(0) * Ratio(1)) / 1000,
                                    (MonthEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (MonthEnergy(1) * Ratio(0) * Ratio(1)) / 1000, (DayEnergy(0) * Ratio(0) * Ratio(1)) / 1000, (DayEnergy(1) * Ratio(0) * Ratio(1)) / 1000, Ratio(0), Ratio(1), 1)
                         SerialPort.Close()
+                    Else
+                        If debug Then EventLog1.WriteEntry("Ошибка опроса счетчика номер  " & Collector.SerialNumber & vbCrLf & Collector.Description, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                        SaveAlarmToBase("Ошибка опроса счетчика номер  " & Collector.SerialNumber & vbCrLf & Collector.Description)
                     End If
                 End If
                 If CollectorType = 2 Then
@@ -340,6 +343,7 @@ Public Class EnergyCollectorService
             ReceiveFromCom = ReceiveSerialData(4)
             If ReceiveFromCom.Length = 0 Then
                 If debug Then EventLog1.WriteEntry("Ошибка чтения данных из ком порта при аутентификации на счетчике с адресом " & Address, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                SaveAlarmToBase("Ошибка чтения данных из ком порта при аутентификации на счетчике с адресом " & Address)
                 Return False
             End If
 
