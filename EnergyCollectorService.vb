@@ -185,7 +185,8 @@ Public Class EnergyCollectorService
                     End If
 
                     AnswerisOk = MercuryAuth(Address, False)
-                    If AnswerisOk Then
+                    If AnswerisOk = True Then
+
                         SerialNumber = GetMercurySerialNumber(Address)
                         Dim Ratio As Integer() = GetMercuryRatio(Address)
                         Dim SummaryEnergy As ULong() = GetMercuryEnergy(Address, AskSummaryEnergy)
@@ -273,9 +274,10 @@ Public Class EnergyCollectorService
                     End Try
                 End If
             Catch Ex As Exception
-                If debug Then EventLog1.WriteEntry("Ошибка опроса счетчика номер " & SerialNumber & Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-                SaveAlarmToBase("Ошибка опроса счетчика номер " & SerialNumber & Ex.Message)
+                If debug Then EventLog1.WriteEntry("Ошибка опроса счетчика номер " & SerialNumber & " " & Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                SaveAlarmToBase("Ошибка опроса счетчика номер " & SerialNumber & " " & Ex.Message)
                 ModbusPort.Close()
+                SerialPort.Close()
                 Continue For
             End Try
         Next
@@ -336,7 +338,7 @@ Public Class EnergyCollectorService
             End If
             ' Читаем данные
             ReceiveFromCom = ReceiveSerialData(4)
-            If ReceiveFromCom Is {0} Then
+            If ReceiveFromCom.Length = 0 Then
                 If debug Then EventLog1.WriteEntry("Ошибка чтения данных из ком порта при аутентификации на счетчике с адресом " & Address, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 Return False
             End If
@@ -484,9 +486,12 @@ Public Class EnergyCollectorService
         DataLenght = SendtoCom.Count
         SendDataOk = SendSerialData(SendtoCom, 0, DataLenght)
         If Not SendDataOk Then
-            Return {0}
+            Return {}
         End If
         ReceiveFromCom = ReceiveSerialData(ReceiveDataLenght)
+        If ReceiveFromCom.Length = 0 Then
+            If debug Then EventLog1.WriteEntry("Ошибка получения данных после отправки " & SendtoCom.ToString & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+        End If
         Return ReceiveFromCom
 
     End Function
@@ -537,7 +542,7 @@ Public Class EnergyCollectorService
         Catch ex As Exception
             If debug Then EventLog1.WriteEntry("Ошибка получения данных из компорта " & ex.Message.ToString, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             SaveAlarmToBase("Ошибка получения данных из компорта " & ex.Message.ToString)
-            Return {0}
+            Return {}
         End Try
         Return ReturnByte
     End Function
