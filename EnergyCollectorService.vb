@@ -336,6 +336,11 @@ Public Class EnergyCollectorService
             End If
             ' Читаем данные
             ReceiveFromCom = ReceiveSerialData(4)
+            If ReceiveFromCom Is {} Then
+                If debug Then EventLog1.WriteEntry("Ошибка чтения данных из ком порта при аутентификации на счетчике с адресом " & Address, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                Return False
+            End If
+
         Catch ex As Exception
             If debug Then EventLog1.WriteEntry("Неправильный логин или пароль " & " Адрес: " & Address, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             Return False
