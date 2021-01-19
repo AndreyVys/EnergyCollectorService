@@ -336,7 +336,7 @@ Public Class EnergyCollectorService
             End If
             ' Читаем данные
             ReceiveFromCom = ReceiveSerialData(4)
-            If ReceiveFromCom Is {} Then
+            If ReceiveFromCom Is {0} Then
                 If debug Then EventLog1.WriteEntry("Ошибка чтения данных из ком порта при аутентификации на счетчике с адресом " & Address, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 Return False
             End If
@@ -484,7 +484,7 @@ Public Class EnergyCollectorService
         DataLenght = SendtoCom.Count
         SendDataOk = SendSerialData(SendtoCom, 0, DataLenght)
         If Not SendDataOk Then
-            Return {}
+            Return {0}
         End If
         ReceiveFromCom = ReceiveSerialData(ReceiveDataLenght)
         Return ReceiveFromCom
@@ -537,7 +537,7 @@ Public Class EnergyCollectorService
         Catch ex As Exception
             If debug Then EventLog1.WriteEntry("Ошибка получения данных из компорта " & ex.Message.ToString, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             SaveAlarmToBase("Ошибка получения данных из компорта " & ex.Message.ToString)
-            Return {}
+            Return {0}
         End Try
         Return ReturnByte
     End Function
