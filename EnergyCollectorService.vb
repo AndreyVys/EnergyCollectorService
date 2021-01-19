@@ -273,8 +273,8 @@ Public Class EnergyCollectorService
                     End Try
                 End If
             Catch Ex As Exception
-                If debug Then EventLog1.WriteEntry(Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
-                SaveAlarmToBase("Серийный номер " & SerialNumber & Ex.Message)
+                If debug Then EventLog1.WriteEntry("Ошибка опроса счетчика номер " & SerialNumber & Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+                SaveAlarmToBase("Ошибка опроса счетчика номер " & SerialNumber & Ex.Message)
                 ModbusPort.Close()
                 Continue For
             End Try
@@ -313,6 +313,7 @@ Public Class EnergyCollectorService
         Dim CRC, SendtoCom, ReceiveFromCom, Login As Byte()
         Dim DataLenght As Integer
         Dim Address As Byte
+        Dim SendDataOk As Boolean
 
         Address = Byte.Parse(CollectorAddress)
         If Admin Then
@@ -329,7 +330,10 @@ Public Class EnergyCollectorService
         DataLenght = SendtoCom.Count
         Try
             ' Отправляем запрос
-            SendSerialData(SendtoCom, 0, DataLenght)
+            SendDataOk = SendSerialData(SendtoCom, 0, DataLenght)
+            If Not SendDataOk Then
+                Return False
+            End If
             ' Читаем данные
             ReceiveFromCom = ReceiveSerialData(4)
         Catch ex As Exception
@@ -468,11 +472,15 @@ Public Class EnergyCollectorService
         Dim CRC, SendtoCom, ReceiveFromCom As Byte()
         Dim DataLenght As Integer
         Dim Address As Byte = Message(0)
+        Dim SendDataOk As Boolean
 
         CRC = CRC16(Message)
         SendtoCom = Message.Concat(CRC).ToArray()
         DataLenght = SendtoCom.Count
-        SendSerialData(SendtoCom, 0, DataLenght)
+        SendDataOk = SendSerialData(SendtoCom, 0, DataLenght)
+        If Not SendDataOk Then
+            Return {}
+        End If
         ReceiveFromCom = ReceiveSerialData(ReceiveDataLenght)
         Return ReceiveFromCom
 
@@ -501,17 +509,18 @@ Public Class EnergyCollectorService
         Return New Byte(1) {crclow, crchigh}
     End Function
 
-    Public Sub SendSerialData(ByVal data As Byte(), ByVal offset As Integer, ByVal count As Integer)
+    Public Function SendSerialData(ByVal data As Byte(), ByVal offset As Integer, ByVal count As Integer) As Boolean
 
         Try
             SerialPort.Write(data, offset, count)
         Catch ex As Exception
             If debug Then EventLog1.WriteEntry("Ошибка отправки данных в порт ", EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             SaveAlarmToBase("Ошибка отправки данных в порт " & ex.Message)
-            Return
+            Return False
         End Try
+        Return True
 
-    End Sub
+    End Function
 
     Public Function ReceiveSerialData(ByVal DataLenght As Integer) As Byte()
 
@@ -521,7 +530,7 @@ Public Class EnergyCollectorService
         Try
             SerialPort.Read(ReturnByte, 0, DataLenght)
         Catch ex As Exception
-            If debug Then EventLog1.WriteEntry(ex.Message.ToString, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
+            If debug Then EventLog1.WriteEntry("Ошибка получения данных из компорта " & ex.Message.ToString, EventLogEntryType.Error, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
             SaveAlarmToBase("Ошибка получения данных из компорта " & ex.Message.ToString)
             Return {}
         End Try
