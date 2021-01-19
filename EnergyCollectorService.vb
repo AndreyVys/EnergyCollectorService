@@ -279,8 +279,6 @@ Public Class EnergyCollectorService
             Catch Ex As Exception
                 If debug Then EventLog1.WriteEntry("Ошибка опроса счетчика номер " & SerialNumber & " " & Ex.Message, EventLogEntryType.Warning, Math.Max(Threading.Interlocked.Increment(eventId), eventId - 1))
                 SaveAlarmToBase("Ошибка опроса счетчика номер " & SerialNumber & " " & Ex.Message)
-                ModbusPort.Close()
-                SerialPort.Close()
                 Continue For
             End Try
         Next
